@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - fila-macos-ci
   pull_request:
   workflow_dispatch:
 
