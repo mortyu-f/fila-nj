@@ -77,6 +77,14 @@ final class RootSplitViewController: UISplitViewController {
         Task { await FileSession.shared.ready() }
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        AuthorizedFolders.shared.requestFirstLaunch(from: self) { [weak self] location in
+            guard let screen = SidebarLocation.screen(for: location) else { return }
+            self?.replace(screen)
+        }
+    }
+
     /// `isCollapsed` is only true once UIKit has laid the split view out, so
     /// the tab is installed here rather than in `viewDidLoad` — where it would
     /// go into the wrong column on a phone and have to be moved a moment later,

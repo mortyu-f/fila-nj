@@ -1,6 +1,56 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "This item will be permanently deleted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此项目将被永久删除。"
+          }
+        }
+      }
+    },
+    "Delete Empty Folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除空文件夹"
+          }
+        }
+      }
+    },
+    "Compress as…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "压缩为…"
+          }
+        }
+      }
+    },
+    "Authorized Folders" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已授权目录"
+          }
+        }
+      }
+    },
+    "Authorize Folder…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授权文件夹…"
+          }
+        }
+      }
+    },
     "Change Permissions…" : {
       "localizations" : {
         "ar" : {

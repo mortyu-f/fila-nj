@@ -15,6 +15,11 @@ private extension ArchiveFormat {
             let options = zipCompression.options + (encryption.map { "," + $0.options } ?? "")
             return archive_write_set_options(handle, options)
         }
+        if self == .sevenZip {
+            let status = archive_write_set_format_7zip(handle)
+            guard status == ARCHIVE_OK else { return status }
+            return archive_write_set_options(handle, "7zip:compression=lzma2,7zip:compression-level=4")
+        }
         let status = archive_write_set_format_pax_restricted(handle)
         guard status == ARCHIVE_OK else { return status }
         let filter: Int32
@@ -42,7 +47,7 @@ private extension ArchiveFormat {
         case .tarLz4:
             filter = archive_write_add_filter_lz4(handle)
             options = "lz4:compression-level=9"
-        case .zip: preconditionFailure("handled above")
+        case .zip, .sevenZip: preconditionFailure("handled above")
         }
         // A warning here can mean an external helper is needed. Only linked-in
         // codecs are allowed; never open a writer that needs a subprocess.
@@ -90,8 +95,8 @@ public final class ArchiveWriter: @unchecked Sendable {
     /// Set up before `self` exists, for the reason spelled out on
     /// `ArchiveReader.init`: one owner for the handle at every moment.
     ///
-    /// A password encrypts every member of a zip with `encryption`; the tar
-    /// formats have no encryption and a password is refused rather than
+    /// A password encrypts every member of a zip with `encryption`; other
+    /// formats offered here have no encryption and a password is refused rather than
     /// silently dropped, because an archive the user believes is locked and
     /// is not is worse than no archive.
     public convenience init(

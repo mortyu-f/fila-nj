@@ -97,6 +97,9 @@
         /// The app's clipboard as a module screen sees it: nil while empty.
         /// `Notification.Name.filaClipboardChanged` says when to ask again.
         var clipboard: BackendClipboardSummary? { get }
+
+        func authorizeFolder(from presenter: UIViewController)
+        func editActions(in backend: any FileBackend, directory: ServicePath, entry: FileEntry?, from presenter: UIViewController) -> [UIMenuElement]
         /// Puts `items` on the app's clipboard, replacing what was there.
         func takeToClipboard(_ items: [FileLocation], cut: Bool)
         /// Copies or moves the clipboard's items into `destination` through the

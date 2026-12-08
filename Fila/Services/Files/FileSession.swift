@@ -1,3 +1,4 @@
+import FilaBackendKit
 import FilaClient
 import FilaFileOps
 import FilaLog
@@ -47,7 +48,7 @@ final class FileSession {
 
     private init() {
         let registry = BackendComposition.registry
-        if let backend = registry.backends.lazy.compactMap({ $0 as? LocalFileBackend }).first {
+        if let backend = registry.backend(LocalFileBackend.identifier) as? LocalFileBackend {
             local = backend
         } else {
             // No local module bootstrapped. The app cannot browse without one,

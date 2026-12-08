@@ -15,7 +15,15 @@ extension FileActions {
         let name = name.lowercased() as NSString
         switch name.pathExtension {
         case "zip", "7z", "rar", "tar", "tgz", "txz", "tbz", "lha", "lzh", "cab": return true
-        case "gz", "xz", "bz2", "zst", "lz4", "lzma": return name.deletingPathExtension.hasSuffix(".tar")
+        case "gz", "xz", "bz2", "zst", "zstd", "lz4", "lzma", "lz", "z": return name.deletingPathExtension.hasSuffix(".tar")
+        default: return false
+        }
+    }
+
+    static func offersExtraction(_ name: String) -> Bool {
+        if extractsOnTap(name) { return true }
+        switch (name.lowercased() as NSString).pathExtension {
+        case "gz", "xz", "bz2", "zst", "zstd", "lz4", "lzma", "lz", "z", "xar", "cpio", "iso", "ar": return true
         default: return false
         }
     }

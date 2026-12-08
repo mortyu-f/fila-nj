@@ -82,9 +82,10 @@ public class LocalFileBackend: FileBackend {
         storage: any DefaultStorage<LocalFilePreferences>,
         environment: Environment,
         defaultFavorites: [ServicePath],
+        identifier: BackendID = LocalFileBackend.identifier,
     ) {
         precondition(rootPath.hasPrefix("/"), "a local root is an absolute path")
-        id = LocalFileBackend.identifier
+        id = identifier
         self.access = access
         var normalized = rootPath
         while normalized.count > 1, normalized.hasSuffix("/") {
@@ -95,7 +96,7 @@ public class LocalFileBackend: FileBackend {
         self.environment = environment
         self.defaultFavorites = defaultFavorites
         root = BackendRoot(
-            location: .root(of: LocalFileBackend.identifier),
+            location: .root(of: identifier),
             kind: .filesystem,
             displayName: displayName,
             artworkName: artworkName,

@@ -114,8 +114,9 @@ enum SidebarLocation {
     /// were registered or saved.
     @MainActor static var servers: [BackendRoot] {
         let local = FileSession.shared.local.id
+        let authorized = Set(AuthorizedFolders.shared.roots.map(\.location.backend))
         return BackendComposition.registry.backends
-            .filter { $0 is any FileBackend && $0.root.kind == .filesystem && $0.id != local }
+            .filter { $0 is any FileBackend && $0.root.kind == .filesystem && $0.id != local && !authorized.contains($0.id) }
             .map(\.root)
     }
 

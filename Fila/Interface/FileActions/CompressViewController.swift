@@ -23,7 +23,7 @@ final class CompressViewController: UIViewController {
     private var directory: String
     private let itemCount: Int
     private let link: any LocalFileAccess
-    private var format: ArchiveFormat = .zip
+    private var format: ArchiveFormat
     private var level: ZipCompression = .balanced
     private var encryption: ZipEncryption = .aes256
     private var password = ""
@@ -36,12 +36,14 @@ final class CompressViewController: UIViewController {
         suggestedName: String,
         directory: String,
         itemCount: Int,
+        format: ArchiveFormat,
         link: any LocalFileAccess,
         confirm: @escaping (Choice) -> Void,
     ) {
         name = suggestedName
         self.directory = directory
         self.itemCount = itemCount
+        self.format = format
         self.link = link
         self.confirm = confirm
         super.init(nibName: nil, bundle: nil)
@@ -70,6 +72,7 @@ final class CompressViewController: UIViewController {
         suggestedName: String,
         directory: String,
         itemCount: Int,
+        format: ArchiveFormat = .zip,
         link: any LocalFileAccess,
         confirm: @escaping (Choice) -> Void,
     ) {
@@ -77,6 +80,7 @@ final class CompressViewController: UIViewController {
             suggestedName: suggestedName,
             directory: directory,
             itemCount: itemCount,
+            format: format,
             link: link,
             confirm: confirm,
         )
@@ -335,9 +339,21 @@ final class CompressViewController: UIViewController {
 
     // MARK: - Titles
 
+    static func formatMenu(choose: @escaping (ArchiveFormat) -> Void) -> UIMenu {
+        let actions = ArchiveFormat.allCases.map { format in
+            UIAction(title: title(for: format)) { _ in choose(format) }
+        }
+        return UIMenu(
+            title: String(localized: "Compress as…"),
+            image: UIImage(systemName: "doc.zipper"),
+            children: actions,
+        )
+    }
+
     private static func title(for format: ArchiveFormat) -> String {
         switch format {
         case .zip: "ZIP"
+        case .sevenZip: "7z"
         case .tarZstd: "TAR + Zstandard"
         case .tar: "TAR"
         case .tarGzip: "TAR + Gzip"

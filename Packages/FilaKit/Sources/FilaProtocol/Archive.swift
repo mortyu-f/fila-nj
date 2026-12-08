@@ -4,11 +4,12 @@ import Foundation
 /// offered. Here rather than in `FilaFormats` because a `.compress` job names
 /// its format on the wire.
 public enum ArchiveFormat: String, Codable, Sendable, Hashable, CaseIterable {
-    case zip, tarZstd, tar, tarGzip, tarBzip2, tarXz, tarLzma, tarLzip, tarLz4
+    case zip, sevenZip = "7z", tarZstd, tar, tarGzip, tarBzip2, tarXz, tarLzma, tarLzip, tarLz4
 
     public var filenameExtension: String {
         switch self {
         case .zip: "zip"
+        case .sevenZip: "7z"
         case .tarZstd: "tar.zst"
         case .tar: "tar"
         case .tarGzip: "tar.gz"

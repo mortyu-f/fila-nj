@@ -9,6 +9,7 @@ import UIKit
 final class SidebarViewController: UIViewController {
     private enum Section: Int {
         case places
+        case authorizedFolders
         case connections
         case favorites
         case mounts
@@ -17,6 +18,7 @@ final class SidebarViewController: UIViewController {
         var title: String? {
             switch self {
             case .places: String(localized: "Places")
+            case .authorizedFolders: AuthorizedFolders.title
             case .connections: String(localized: "Servers")
             case .favorites: String(localized: "Favorites")
             case .mounts: String(localized: "Mount Points")
@@ -392,6 +394,7 @@ final class SidebarViewController: UIViewController {
         recentItems = recentItems.filter { recents.contains($0.key) || favorites.contains($0.key) }
         let sections: [(Section, [Item])] = [
             (.places, presets),
+            (.authorizedFolders, AuthorizedFolders.shared.roots.map { .connection($0.location.backend) }),
             (.connections, connections),
             (.favorites, favorites.filter { recentItems[$0]?.isDirectory == true }.map(Item.favorite)),
             (.mounts, mounts.map { Item.mount($0.path) }),

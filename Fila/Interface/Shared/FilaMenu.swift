@@ -40,6 +40,9 @@ enum FilaMenu {
             )]
         }
         return submenu(String(localized: "Places"), places)
+            + submenu(AuthorizedFolders.title, AuthorizedFolders.shared.roots.compactMap {
+                root($0, attributes: attributes, openLocation: openLocation)
+            })
             + submenu(String(localized: "Servers"), servers)
             + collections(attributes: attributes, open: open)
     }

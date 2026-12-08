@@ -191,7 +191,7 @@ final class FileActions {
             UIAction(title: String(localized: "Rename…"), image: UIImage(systemName: "pencil")) { [self] _ in
                 confirm { self.promptRename(path) }
             },
-            compressAction(paths: { [path] }, confirm: confirm),
+            compressMenu(paths: { [path] }, confirm: confirm),
         ]
         // Only something with bytes can go to a share sheet — see
         // `FileNode.isShareable`, where the rule and the `EINVAL` a folder
@@ -445,18 +445,18 @@ final class FileActions {
         }
     }
 
-    /// *Compress…*: the form, then the job.
-    func compressAction(
+    /// Choose a format, then open its compression options.
+    func compressMenu(
         paths: @escaping () -> [String],
         confirm: @escaping (@escaping () -> Void) -> Void = { $0() },
-    ) -> UIAction {
-        UIAction(title: String(localized: "Compress…"), image: UIImage(systemName: "doc.zipper")) { [self] _ in
+    ) -> UIMenu {
+        CompressViewController.formatMenu { [self] format in
             let selection = paths()
-            confirm { self.promptCompress(selection) }
+            confirm { self.promptCompress(selection, format: format) }
         }
     }
 
-    func promptCompress(_ paths: [String]) {
+    func promptCompress(_ paths: [String], format: ArchiveFormat) {
         guard !paths.isEmpty, let presenter = activePresenter else { return }
         let base = paths.count == 1
             ? URL(fileURLWithPath: paths[0]).lastPathComponent
@@ -466,6 +466,7 @@ final class FileActions {
             suggestedName: base.isEmpty ? "Archive" : base,
             directory: directory,
             itemCount: paths.count,
+            format: format,
             link: session.link,
         ) { [self] choice in
             let suffix = "." + choice.options.format.filenameExtension

@@ -144,7 +144,16 @@
             ) { [weak self] _ in
                 self?.reload()
             }
+            let authorize = UIAction(
+                title: String(localized: "Authorize Folder…", bundle: bundle),
+                image: UIImage(systemName: "folder.badge.plus"),
+            ) { [weak self] _ in
+                guard let self else { return }
+                BackendScreens.shell?.authorizeFolder(from: self)
+            }
+            let edits = BackendScreens.shell?.editActions(in: backend, directory: path, entry: nil, from: self) ?? []
             return [
+                UIMenu(options: .displayInline, children: edits + [authorize]),
                 UIMenu(options: .displayInline, children: [toggle]),
                 UIMenu(options: .displayInline, children: [refresh]),
                 settingsMenuElement,
@@ -470,6 +479,8 @@
                 return UIMenu(title: entry.name, children: [
                     UIMenu(options: .displayInline, children: children),
                     UIMenu(options: .displayInline, children: transfer),
+                    UIMenu(options: .displayInline, children:
+                        BackendScreens.shell?.editActions(in: backend, directory: path, entry: entry, from: self) ?? []),
                 ])
             }
         }

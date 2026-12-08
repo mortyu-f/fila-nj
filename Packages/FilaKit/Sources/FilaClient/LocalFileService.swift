@@ -50,7 +50,8 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
     /// it. There is no privilege boundary to defend in this process, but the
     /// guard is not only about privilege — an unprivileged `rm -rf` of
     /// `/var/mobile/Library` is still the user's device broken.
-    private let operations = FileOperations(bootstrapRoot: "")
+    private let operations: FileOperations
+    private let scopedFolder: URL?
 
     /// One peer's worth of open directory handles — there is exactly one peer.
     /// Touched only on `queue`, like the daemon's copy is touched only on its
@@ -132,13 +133,28 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
         self.init(streams: streams, ownsStreams: false)
     }
 
-    private init(streams: FileEventStreams, ownsStreams: Bool) {
+    #if os(iOS)
+    /// Own the grant for as long as an adapter, listing or transfer can use it.
+    public convenience init(securityScopedFolder url: URL) throws {
+        guard url.startAccessingSecurityScopedResource() else {
+            throw FilaFailure(errno: EACCES, path: url.path)
+        }
+        self.init(streams: FileEventStreams(), ownsStreams: true, scopedFolder: url)
+    }
+    #endif
+
+    private init(streams: FileEventStreams, ownsStreams: Bool, scopedFolder: URL? = nil) {
+        self.scopedFolder = scopedFolder
+        operations = FileOperations(bootstrapRoot: "", writableRoot: scopedFolder?.path)
         self.streams = streams
         self.ownsStreams = ownsStreams
         FilaLog.info("running in-process, reach: \(reach)")
     }
 
     deinit {
+        #if os(iOS)
+        scopedFolder?.stopAccessingSecurityScopedResource()
+        #endif
         if ownsStreams {
             streams.finish()
         }
@@ -176,22 +192,46 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
         try await run("closeDirectory") { self.listings.close(cursor: cursor) }
     }
 
+    private func scopedReadPath(_ path: String) throws -> String {
+        guard let scopedFolder else { return path }
+        let root = try FilaPath.resolve(scopedFolder.path)
+        let resolved = try FilaPath.resolve(path)
+        guard resolved.utf8.elementsEqual(root.utf8) || resolved.utf8.starts(with: (root == "/" ? "/" : root + "/").utf8) else {
+            throw FilaFailure(errno: EACCES, path: path)
+        }
+        return resolved
+    }
+
     public func list(directory: String, cursor: UInt64) async throws -> DirectoryPage {
         try await run("list \(directory)") {
-            let page = try self.listings.page(directory: directory, cursor: cursor)
+            let page = try self.listings.page(directory: self.scopedReadPath(directory), cursor: cursor)
             return DirectoryPage(entries: page.entries, cursor: page.cursor)
         }
     }
 
     public func details(of path: String) async throws -> FileDetails {
-        try await run("stat \(path)") { try self.operations.details(of: path) }
+        try await run("stat \(path)") { if let scopedFolder = self.scopedFolder, path != scopedFolder.path {
+                _ = try self.scopedReadPath(FilaPath.directory(of: path))
+            }
+            return try self.operations.details(of: path)
+        }
     }
 
     /// A descriptor the caller owns and must close, exactly as when the daemon
     /// opens one — the difference is only who opened it. The bytes were never
     /// going through a message either way.
     public func open(_ path: String, flags: Int32, mode: mode_t) async throws -> Int32 {
-        try await run("open \(path)") { try self.operations.open(path, flags: flags, mode: mode) }
+        try await run("open \(path)") { let writes = flags & (O_ACCMODE | O_CREAT | O_TRUNC | O_APPEND) != 0
+            if self.scopedFolder == nil || writes {
+                return try self.operations.open(path, flags: flags, mode: mode)
+            }
+            if flags & O_NOFOLLOW != 0 {
+                _ = try self.scopedReadPath(FilaPath.directory(of: path))
+                return try self.operations.open(path, flags: flags, mode: mode)
+            }
+            let resolved = try self.scopedReadPath(path)
+            return try self.operations.open(resolved, flags: flags | O_NOFOLLOW, mode: mode)
+        }
     }
 
     public func create(_ template: NodeTemplate, at path: String, mode: mode_t?) async throws {

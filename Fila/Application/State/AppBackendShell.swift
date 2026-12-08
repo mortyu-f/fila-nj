@@ -17,10 +17,10 @@ final class AppBackendShell: BackendShell {
     }
 
     func browser(for location: BackendLocation) -> UIViewController? {
-        guard let backend = BackendComposition.backends.first(where: { $0.id == location.backend }) as? LocalFileBackend,
+        guard location.backend == session.local.id,
               let path = try? ServicePath(location.item)
         else { return nil }
-        return FileBrowserViewController(directory: backend.absolutePath(path))
+        return FileBrowserViewController(directory: session.local.absolutePath(path))
     }
 
     func filePicker(fileTypes: Set<String>?, chosen: @escaping (URL) -> Void) -> UIViewController {

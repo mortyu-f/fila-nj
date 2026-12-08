@@ -925,13 +925,13 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         move.title = String(localized: "Move")
         let compress = UIBarButtonItem(
             image: UIImage(systemName: "doc.zipper"),
-            primaryAction: UIAction { [weak self] _ in
+            menu: CompressViewController.formatMenu { [weak self] format in
                 guard let self else { return }
-                FileActions(presenter: self, directory: directory).promptCompress(selectedPaths())
+                FileActions(presenter: self, directory: directory).promptCompress(selectedPaths(), format: format)
             },
         )
-        compress.accessibilityLabel = String(localized: "Compress")
-        compress.title = String(localized: "Compress")
+        compress.accessibilityLabel = String(localized: "Compress as…")
+        compress.title = String(localized: "Compress as…")
         let putBack = UIBarButtonItem(
             image: UIImage(systemName: "arrow.uturn.backward"),
             primaryAction: UIAction { [weak self] _ in
@@ -997,7 +997,14 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
                     ) { _ in TransfersViewController.presentAsSheet() },
                 ])] : []
                 let folder: UIMenuElement = isTrash ? emptyTrashAction() : newMenu()
-                done(browserMenuElements(folderAction: folder, selectAction: select) + transfers)
+                let authorize = UIAction(
+                    title: String(localized: "Authorize Folder…"),
+                    image: UIImage(systemName: "folder.badge.plus"),
+                ) { [weak self] _ in
+                    guard let self else { return }
+                    BackendScreens.shell?.authorizeFolder(from: self)
+                }
+                done(browserMenuElements(folderAction: folder, selectAction: select) + transfers + [authorize])
             },
         ])
     }

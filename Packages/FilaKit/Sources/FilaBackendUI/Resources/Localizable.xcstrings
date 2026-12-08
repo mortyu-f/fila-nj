@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Authorize Folder…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授权文件夹…"
+          }
+        }
+      }
+    },
     "“%@” is %@, over the %@ preview limit. Save it to Fila instead." : {
       "localizations" : {
         "en" : {
