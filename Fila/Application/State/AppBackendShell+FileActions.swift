@@ -21,11 +21,11 @@ extension AppBackendShell {
             return [UIAction(title: String(localized: "New Folder"), image: UIImage(systemName: "folder.badge.plus")) { [weak presenter] _ in
                 guard let presenter else { return }
                 let prompt = AlertInputViewController(
-                    title: "New Folder",
-                    message: "The folder is created in the current location.",
-                    placeholder: "Folder name",
+                    title: String.LocalizationValue("New Folder"),
+                    message: String.LocalizationValue("The folder is created in the current location."),
+                    placeholder: String.LocalizationValue("Folder name"),
                     text: "",
-                    doneButtonText: "Create",
+                    doneButtonText: String.LocalizationValue("Create"),
                 ) { name in
                     self.mutate(backend, directory: directory) { service in
                         try await service.createDirectory(directory.appending(name))
@@ -38,11 +38,11 @@ extension AppBackendShell {
         let rename = UIAction(title: String(localized: "Rename"), image: UIImage(systemName: "pencil")) { [weak presenter] _ in
             guard let presenter else { return }
             let prompt = AlertInputViewController(
-                title: "Rename",
-                message: "Enter a new name. The item stays in the same folder.",
-                placeholder: "New name",
+                title: String.LocalizationValue("Rename"),
+                message: String.LocalizationValue("Enter a new name. The item stays in the same folder."),
+                placeholder: String.LocalizationValue("New name"),
                 text: entry.name,
-                doneButtonText: "Rename",
+                doneButtonText: String.LocalizationValue("Rename"),
             ) { name in
                 guard !name.utf8.elementsEqual(entry.name.utf8) else { return }
                 self.mutate(backend, directory: directory) { service in
