@@ -32,6 +32,7 @@ final class GeneralSettingsViewController: UITableViewController {
             switch preset {
             case .applications: BackendComposition.registry.backend(.applications) != nil
             case .music: BackendComposition.registry.backend(.musicLibrary) != nil
+            case .inbox: local.offersPreset(preset) || BackendComposition.registry.backend(BackendComposition.sharedInboxID) != nil
             default: local.offersPreset(preset)
             }
         }

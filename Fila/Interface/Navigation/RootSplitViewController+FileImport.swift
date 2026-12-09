@@ -1,3 +1,4 @@
+import FilaFileOps
 import UIKit
 
 /// A file the system handed to Fila: *Copy to Fila* in a share sheet, or
@@ -71,9 +72,7 @@ extension RootSplitViewController {
 
     private static let handedRoots: [String] = {
         var roots = [NSHomeDirectory()]
-        if let identifier = Bundle.main.object(forInfoDictionaryKey: "FilaAppGroupIdentifier") as? String,
-           let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
-        {
+        if let group = SharedInbox.groupContainer() {
             roots.append(group.path)
         }
         return roots.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path + "/" }

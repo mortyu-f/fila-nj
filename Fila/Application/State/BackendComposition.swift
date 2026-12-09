@@ -1,4 +1,6 @@
 import FilaBackendKit
+import FilaBackendUI
+import FilaClient
 import FilaFileOps
 import FilaLog
 import Foundation
@@ -31,6 +33,35 @@ enum BackendComposition {
 
     /// What modules get from the app; also what the fallback backend gets.
     static let host = AppBackendHost()
+
+    static let sharedInboxID = BackendID("shared-inbox")
+
+    /// The group Inbox lives outside Documents in a sandboxed build.
+    /// Give it a file backend so it can be browsed and moved from the sidebar.
+    static func registerSharedInbox() {
+        let local = FileSession.shared.local
+        guard let inbox = local.environment.inboxDirectory,
+              local.servicePath(forAbsolute: inbox) == nil else { return }
+        let id = sharedInboxID
+        let backend = LocalFileBackend(
+            access: local.access,
+            rootPath: inbox,
+            displayName: String(localized: "Inbox"),
+            artworkName: "inbox",
+            storage: UserDefaultsStorage<LocalFilePreferences>(defaults: host.defaults, key: id.rawValue),
+            environment: .init(),
+            defaultFavorites: [],
+            identifier: id,
+        )
+        do {
+            try host.addBackend(backend) { location in
+                guard let path = try? ServicePath(location.item) else { return nil }
+                return FileServiceBrowserViewController(backend: backend, path: path)
+            }
+        } catch {
+            FilaLog.warning("Could not register the shared Inbox: \(error)")
+        }
+    }
 
     static func bootstrap() {
         FilaLog.start(.app)
@@ -81,8 +112,7 @@ final class AppBackendHost: BackendHost {
     /// Documents/Inbox until the user chooses a destination. Without a
     /// provisioned App Group, the app still exposes that local Inbox.
     var inboxDirectory: String? {
-        if let identifier = Bundle.main.object(forInfoDictionaryKey: "FilaAppGroupIdentifier") as? String,
-           let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier),
+        if let group = SharedInbox.groupContainer(),
            let inbox = try? SharedInbox.directory(in: group)
         {
             return inbox.path

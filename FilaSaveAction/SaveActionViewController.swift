@@ -58,8 +58,10 @@ final class SaveActionViewController: UIViewController {
             var saved = 0
             do {
                 guard !providers.isEmpty, providers.count <= 100 else { throw POSIXError(.EINVAL) }
+                guard let group = SharedInbox.groupContainer() else { throw InboxUnavailable() }
+                let inbox = try SharedInbox.directory(in: group)
                 for provider in providers {
-                    try await Self.save(provider)
+                    try await Self.save(provider, in: inbox)
                     saved += 1
                 }
                 self?.status.text = String(localized: "Saved to Fila’s Inbox. Open Fila to view or move the files.")
@@ -77,10 +79,13 @@ final class SaveActionViewController: UIViewController {
         extensionContext?.completeRequest(returningItems: nil)
     }
 
-    private static func save(_ provider: NSItemProvider) async throws {
-        guard let identifier = Bundle.main.object(forInfoDictionaryKey: "FilaAppGroupIdentifier") as? String,
-              let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
-        else { throw POSIXError(.EINVAL) }
+    private struct InboxUnavailable: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "Fila’s shared Inbox is unavailable. The app and its sharing extension need the same App Group.")
+        }
+    }
+
+    private static func save(_ provider: NSItemProvider, in inbox: URL) async throws {
         let type = provider.registeredTypeIdentifiers.first { candidate in
             guard let type = UTType(candidate) else { return false }
             return type.conforms(to: .data) && !type.conforms(to: .url)
@@ -99,7 +104,6 @@ final class SaveActionViewController: UIViewController {
                             url.stopAccessingSecurityScopedResource()
                         }
                     }
-                    let inbox = try SharedInbox.directory(in: group)
                     try SharedInbox.save(url, suggestedName: suggestedName, in: inbox)
                     continuation.resume()
                 } catch { continuation.resume(throwing: error) }

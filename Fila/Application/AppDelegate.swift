@@ -27,6 +27,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Module screens borrow the app's browsers, pickers and feedback from
         // here; assigned before any scene can make one.
         BackendScreens.shell = AppBackendShell()
+        BackendComposition.registerSharedInbox()
         AuthorizedFolders.shared.restore()
         let info = Bundle.main.infoDictionary
         FilaLog.info(

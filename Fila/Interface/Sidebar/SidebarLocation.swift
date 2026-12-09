@@ -93,6 +93,13 @@ enum SidebarLocation {
                 return [catalog(.applications)].compactMap(\.self)
             case .music:
                 return [catalog(.musicLibrary)].compactMap(\.self)
+            case .inbox:
+                if let inbox = BackendComposition.registry.backend(BackendComposition.sharedInboxID) {
+                    return [.catalog(inbox.root)]
+                }
+                return [rows[LocalFileBackend.placeID(.inbox)]]
+                    .compactMap(\.self)
+                    .map { .directory(SidebarPlace($0, in: local)) }
             case .mobile:
                 // The bootstrap's own `mobile` rides this preset, directly
                 // under the system's, and the two are worded apart.
@@ -116,7 +123,7 @@ enum SidebarLocation {
         let local = FileSession.shared.local.id
         let authorized = Set(AuthorizedFolders.shared.roots.map(\.location.backend))
         return BackendComposition.registry.backends
-            .filter { $0 is any FileBackend && $0.root.kind == .filesystem && $0.id != local && !authorized.contains($0.id) }
+            .filter { $0 is any FileBackend && $0.root.kind == .filesystem && $0.id != local && $0.id != BackendComposition.sharedInboxID && !authorized.contains($0.id) }
             .map(\.root)
     }
 

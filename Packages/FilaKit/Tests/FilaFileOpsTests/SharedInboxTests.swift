@@ -1,9 +1,23 @@
-import FilaFileOps
+@testable import FilaFileOps
 import Foundation
 import Testing
 
 @Suite("Shared Inbox")
 struct SharedInboxTests {
+    @Test(arguments: ["wiki.qaq.fila.ABCDE12345", "wiki.qaq.fila.ABCDE12345.saveaction"])
+    func `SideStore app and extension prefer the same team-suffixed group`(bundleIdentifier: String) {
+        let group = "group.wiki.qaq.fila"
+        #expect(SharedInbox.appGroupIdentifiers(configured: group, bundleIdentifier: bundleIdentifier) == [
+            group + ".ABCDE12345", group,
+        ])
+    }
+
+    @Test(arguments: ["wiki.qaq.fila", "wiki.qaq.fila.saveaction", "other.fila.ABCDE12345"])
+    func `Ordinary builds keep the configured group`(bundleIdentifier: String) {
+        let group = "group.wiki.qaq.fila"
+        #expect(SharedInbox.appGroupIdentifiers(configured: group, bundleIdentifier: bundleIdentifier) == [group])
+    }
+
     @Test
     func `Imports preserve existing names and source bytes`() throws {
         let scratch = Scratch()
