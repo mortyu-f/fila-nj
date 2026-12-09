@@ -1,3 +1,4 @@
+import AlertController
 import FilaBackendKit
 import FilaBackendUI
 import FilaProtocol
@@ -560,6 +561,14 @@ final class SidebarViewController: UIViewController {
     private func swipeActions(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return nil }
         switch item {
+        case let .connection(id) where AuthorizedFolders.owns(id):
+            let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove Folder Access")) { [weak self] _, _, done in
+                done(false)
+                self?.confirmFolderRemoval(id)
+            }
+            let actions = UISwipeActionsConfiguration(actions: [remove])
+            actions.performsFirstActionWithFullSwipe = false
+            return actions
         case let .favorite(path):
             let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove")) { [session] _, _, done in
                 session.toggleFavorite(path)
@@ -570,9 +579,49 @@ final class SidebarViewController: UIViewController {
             return nil
         }
     }
+    private func confirmFolderRemoval(_ id: BackendID) {
+        guard let folder = AuthorizedFolders.shared.roots.first(where: { $0.location.backend == id }) else { return }
+        let name = folder.displayName
+        let alert = AlertViewController(
+            title: String.LocalizationValue("Remove “\(name)”?"),
+            message: String.LocalizationValue("Fila will forget this folder’s authorization. Files in the folder stay on your device."),
+        ) { [weak self] context in
+            context.addAction(title: String.LocalizationValue("Cancel")) {
+                context.dispose()
+            }
+            context.addAction(title: String.LocalizationValue("Remove Folder Access"), attribute: .accent) {
+                context.dispose {
+                    Task {
+                        do {
+                            try await AuthorizedFolders.shared.remove(id)
+                            self?.shell?.leaveRevokedFolder(id)
+                        } catch {
+                            FeedbackAlert.show(String(localized: "Operation Failed"), message: FailureMessage.text(for: error))
+                        }
+                    }
+                }
+            }
+        }
+        present(alert, animated: true)
+    }
 }
 
 extension SidebarViewController: UICollectionViewDelegate {
+    func collectionView(
+        _: UICollectionView,
+        contextMenuConfigurationForItemAt indexPath: IndexPath,
+        point _: CGPoint,
+    ) -> UIContextMenuConfiguration? {
+        guard case let .connection(id) = dataSource.itemIdentifier(for: indexPath), AuthorizedFolders.owns(id) else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            UIMenu(children: [
+                UIAction(title: String(localized: "Remove Folder Access"), image: UIImage(systemName: "folder.badge.minus"), attributes: .destructive) { [weak self] _ in
+                    self?.confirmFolderRemoval(id)
+                },
+            ])
+        }
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
         if case .header = item {

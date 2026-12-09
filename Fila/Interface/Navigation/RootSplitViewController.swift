@@ -209,7 +209,10 @@ final class RootSplitViewController: UISplitViewController {
         // An editor or selection mode owns its Cancel/guarded Back. Keep that
         // exit intact, rather than creating another route around its save guard.
         if !controller.isEditing, !item.hidesBackButton {
-            if !ancestors.isEmpty, buttons.isEmpty {
+            if isCollapsed, isAuthorizedFolderRoot(controller), buttons.isEmpty {
+                back.menu = nil
+                buttons.insert(back, at: 0)
+            } else if !ancestors.isEmpty, buttons.isEmpty {
                 back.menu = UIMenu(children: ancestors.reversed().map { destination in
                     UIAction(
                         title: destination.navigationItem.title ?? destination.title ?? String(localized: "Back"),
@@ -259,11 +262,20 @@ final class RootSplitViewController: UISplitViewController {
         return ![root, URL(fileURLWithPath: root).resolvingSymlinksInPath().path].contains(directory)
     }
 
+    private func isAuthorizedFolderRoot(_ controller: UIViewController) -> Bool {
+        guard let browser = controller as? FileServiceBrowserViewController else { return false }
+        return browser.path.isRoot && AuthorizedFolders.owns(browser.backend.id)
+    }
+
     private func navigateBack(to requested: UIViewController? = nil) {
         guard let source = content.visibleTop,
               !source.isEditing, !source.navigationItem.hidesBackButton,
               let navigation = source.navigationController,
               navigation.transitionCoordinator == nil else { return }
+        if requested == nil, isCollapsed, isAuthorizedFolderRoot(source) {
+            presentSidebar()
+            return
+        }
         if navigation.viewControllers.count == 1 {
             guard requested == nil, let browser = source as? FileBrowserViewController,
                   hasParent(browser.directory) else { return }
@@ -556,6 +568,13 @@ final class RootSplitViewController: UISplitViewController {
     /// navigation controller and moving a view controller out of a container to
     /// present it and back again is a great deal of ceremony for a list that
     /// rebuilds itself from `UserDefaults` in a millisecond.
+    func leaveRevokedFolder(_ id: BackendID) {
+        guard let navigation = content.visibleTop?.navigationController,
+              navigation.viewControllers.contains(where: { ($0 as? FileServiceBrowserViewController)?.backend.id == id })
+        else { return }
+        content.showRoot(FileSession.shared.local.rootPath, select: nil)
+    }
+
     func presentSidebar() {
         guard isCollapsed else {
             show(.primary)
@@ -602,7 +621,8 @@ extension RootSplitViewController: UIGestureRecognizerDelegate {
               navigation.viewControllers.count > 1, navigation.transitionCoordinator == nil,
               (navigation as? TabNavigationController)?.isTransitionPending != true,
               !top.isEditing, !top.navigationItem.hidesBackButton,
-              !top.isModalInPresentation else { return false }
+              !top.isModalInPresentation,
+              !(isCollapsed && isAuthorizedFolderRoot(top)) else { return false }
         return true
     }
 }

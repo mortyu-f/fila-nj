@@ -9,7 +9,13 @@ import UniformTypeIdentifiers
 @MainActor
 final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
     static let shared = AuthorizedFolders()
-    static let title = String(localized: "Authorized Folders")
+    nonisolated static let title = String(localized: "Authorized Folders")
+
+    private nonisolated static let backendPrefix = "authorized-folder:"
+
+    nonisolated static func owns(_ id: BackendID) -> Bool {
+        id.rawValue.hasPrefix(backendPrefix)
+    }
 
     private struct Grant: Codable {
         let id: UUID
@@ -17,7 +23,7 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
         var displayName: String?
         var customName: String?
 
-        var backendID: BackendID { BackendID("authorized-folder:" + id.uuidString) }
+        var backendID: BackendID { BackendID(AuthorizedFolders.backendPrefix + id.uuidString) }
     }
 
     private let defaults = UserDefaults.standard
@@ -115,6 +121,17 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
 
     private func save() throws {
         defaults.set(try JSONEncoder().encode(grants), forKey: storageKey)
+    }
+
+    func remove(_ id: BackendID) async throws {
+        let updated = grants.filter { $0.backendID != id }
+        guard updated.count != grants.count else { return }
+        defaults.set(try JSONEncoder().encode(updated), forKey: storageKey)
+        grants = updated
+        let backend = folders.removeValue(forKey: id)
+        BackendComposition.host.removeBackend(id)
+        defaults.removeObject(forKey: id.rawValue)
+        await (backend?.access as? LocalFileService)?.revokeSecurityScopedAccess()
     }
 
     func setCustomName(_ name: String, for id: BackendID) throws {

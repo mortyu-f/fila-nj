@@ -1,6 +1,38 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Fila will forget this folder’s authorization. Files in the folder stay on your device.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila 将移除此文件夹的授权。文件夹内的文件仍保留在设备上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila 將移除此資料夾的授權。資料夾內的檔案仍保留在裝置上。"
+          }
+        }
+      }
+    },
+    "Remove Folder Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消文件夹授权"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消資料夾授權"
+          }
+        }
+      }
+    },
     "Choose the name displayed in Fila.": {
       "localizations": {
         "zh-Hans": {

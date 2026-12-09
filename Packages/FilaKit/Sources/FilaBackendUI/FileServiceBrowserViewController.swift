@@ -49,6 +49,7 @@
             self.path = path
             super.init()
             title = path.name ?? backend.root.displayName
+            wantsSearchButton = true
             trailingNavigationItems = barItems
             NotificationCenter.default.addObserver(self, selector: #selector(clipboardChanged), name: .filaClipboardChanged, object: nil)
         }
@@ -281,18 +282,29 @@
             }
         }
 
+        override public func search() {
+            let search = FileServiceSearchViewController(backend: backend, directory: path) { [weak self] entry, location, presenter in
+                self?.open(entry, at: location, from: presenter)
+            }
+            navigationController?.pushViewController(search, animated: true)
+        }
+
         // MARK: - Opening
 
         private func open(_ entry: FileEntry) {
             guard let child = try? path.appending(entry.name) else { return }
+            open(entry, at: child, from: self)
+        }
+
+        private func open(_ entry: FileEntry, at child: ServicePath, from presenter: UIViewController) {
             if entry.entersDirectory {
-                navigationController?.pushViewController(
+                presenter.navigationController?.pushViewController(
                     FileServiceBrowserViewController(backend: backend, path: child), animated: true,
                 )
             } else {
-                snapshot(entry, at: child, forPreview: true) { [weak self] file, release in
-                    guard let self else { release(); return }
-                    BackendScreens.shell?.preview(file, title: entry.name, from: self, released: release)
+                snapshot(entry, at: child, forPreview: true, from: presenter) { [weak presenter] file, release in
+                    guard let presenter, presenter.navigationController?.topViewController === presenter else { release(); return }
+                    BackendScreens.shell?.preview(file, title: entry.name, from: presenter, released: release)
                 }
             }
         }
@@ -311,6 +323,7 @@
             at child: ServicePath,
             named name: String? = nil,
             forPreview: Bool,
+            from presenter: UIViewController? = nil,
             then use: @escaping @MainActor (URL, @escaping () -> Void) -> Void,
         ) {
             guard let shell = BackendScreens.shell else { return }
@@ -325,6 +338,7 @@
                 return
             }
             snapshotTask?.cancel()
+            let presenter = presenter ?? self
             let backend = backend
             let task = Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -337,7 +351,7 @@
                         title: String(localized: "Downloading…", bundle: bundle),
                         message: String(localized: "Downloading “\(entry.name)” from the server.", bundle: bundle),
                         cancellable: true,
-                        from: self,
+                        from: presenter,
                     ) { update in
                         let service = try await backend.fileService()
                         let descriptor = try Self.openStaging(target)

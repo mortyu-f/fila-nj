@@ -52,6 +52,7 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
     /// `/var/mobile/Library` is still the user's device broken.
     private let operations: FileOperations
     private let scopedFolder: URL?
+    private var scopeRevoked = false // Accessed on queue until deinit.
 
     /// One peer's worth of open directory handles — there is exactly one peer.
     /// Touched only on `queue`, like the daemon's copy is touched only on its
@@ -141,6 +142,19 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
         }
         self.init(streams: FileEventStreams(), ownsStreams: true, scopedFolder: url)
     }
+    /// Release the grant even while a browser or transfer still retains the service.
+    public func revokeSecurityScopedAccess() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            queue.async {
+                defer { continuation.resume() }
+                guard let folder = self.scopedFolder, !self.scopeRevoked else { return }
+                self.scopeRevoked = true
+                self.listings.closeAll()
+                self.jobs.values.forEach { $0.cancel() }
+                folder.stopAccessingSecurityScopedResource()
+            }
+        }
+    }
     #endif
 
     private init(streams: FileEventStreams, ownsStreams: Bool, scopedFolder: URL? = nil) {
@@ -153,7 +167,7 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
 
     deinit {
         #if os(iOS)
-        scopedFolder?.stopAccessingSecurityScopedResource()
+        if !scopeRevoked { scopedFolder?.stopAccessingSecurityScopedResource() }
         #endif
         if ownsStreams {
             streams.finish()
@@ -353,7 +367,12 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
         do {
             let value: T = try await withCheckedThrowingContinuation { continuation in
                 queue.async {
-                    continuation.resume(with: Result { try body() })
+                    continuation.resume(with: Result {
+                        guard !self.scopeRevoked else {
+                            throw FilaFailure(errno: EACCES, path: self.scopedFolder?.path)
+                        }
+                        return try body()
+                    })
                 }
             }
             FilaLog.verbose("← \(what) ok")
