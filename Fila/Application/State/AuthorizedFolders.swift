@@ -14,6 +14,8 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
     private struct Grant: Codable {
         let id: UUID
         var bookmark: Data
+        var displayName: String?
+        var customName: String?
 
         var backendID: BackendID { BackendID("authorized-folder:" + id.uuidString) }
     }
@@ -46,9 +48,11 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
                     relativeTo: nil,
                     bookmarkDataIsStale: &stale,
                 )
-                try register(grants[index], at: url)
+                var grant = grants[index]
+                try register(&grant, at: url)
+                grants[index] = grant
                 if stale {
-                    grants[index].bookmark = try url.bookmarkData(options: .minimalBookmark)
+                    grants[index].bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: [.localizedNameKey, .nameKey])
                 }
             } catch {
                 FilaLog.warning("Could not restore an authorized folder: \(error)")
@@ -101,8 +105,9 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
         if let existing = folders.values.first(where: { $0.rootPath == url.path }) {
             return existing.root.location
         }
-        let grant = try Grant(id: UUID(), bookmark: url.bookmarkData(options: .minimalBookmark))
-        try register(grant, at: url)
+        let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: [.localizedNameKey, .nameKey])
+        var grant = Grant(id: UUID(), bookmark: bookmark)
+        try register(&grant, at: url)
         grants.append(grant)
         try save()
         return .root(of: grant.backendID)
@@ -112,11 +117,29 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
         defaults.set(try JSONEncoder().encode(grants), forKey: storageKey)
     }
 
-    private func register(_ grant: Grant, at url: URL) throws {
-        let backend = try LocalFileBackend(
-            access: LocalFileService(securityScopedFolder: url),
+    func setCustomName(_ name: String, for id: BackendID) throws {
+        guard let index = grants.firstIndex(where: { $0.backendID == id }), let backend = folders[id] else { return }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        var updated = grants
+        updated[index].customName = name
+        defaults.set(try JSONEncoder().encode(updated), forKey: storageKey)
+        grants = updated
+        backend.setDisplayName(name)
+    }
+
+    private func register(_ grant: inout Grant, at url: URL) throws {
+        let access = try LocalFileService(securityScopedFolder: url)
+        let values = try? url.resourceValues(forKeys: [.localizedNameKey, .nameKey])
+        let suppliedName = [values?.localizedName, values?.name, url.lastPathComponent]
+            .compactMap { $0 }
+            .first { !$0.isEmpty && $0.caseInsensitiveCompare("Documents") != .orderedSame }
+        let name = suppliedName ?? grant.displayName ?? values?.localizedName ?? url.lastPathComponent
+        grant.displayName = name
+        let backend = LocalFileBackend(
+            access: access,
             rootPath: url.path,
-            displayName: url.lastPathComponent,
+            displayName: grant.customName ?? name,
             artworkName: "folder",
             storage: UserDefaultsStorage<LocalFilePreferences>(defaults: defaults, key: grant.backendID.rawValue),
             environment: .init(),

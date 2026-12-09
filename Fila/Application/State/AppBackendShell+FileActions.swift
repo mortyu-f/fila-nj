@@ -18,7 +18,7 @@ extension AppBackendShell {
         from presenter: UIViewController,
     ) -> [UIMenuElement] {
         guard let entry else {
-            return [UIAction(title: String(localized: "New Folder"), image: UIImage(systemName: "folder.badge.plus")) { [weak presenter] _ in
+            let newFolder = UIAction(title: String(localized: "New Folder"), image: UIImage(systemName: "folder.badge.plus")) { [weak presenter] _ in
                 guard let presenter else { return }
                 let prompt = AlertInputViewController(
                     title: String.LocalizationValue("New Folder"),
@@ -32,7 +32,25 @@ extension AppBackendShell {
                     }
                 }.typingLiterally()
                 presenter.present(prompt, animated: true)
-            }]
+            }
+            guard directory.isRoot,
+                  AuthorizedFolders.shared.roots.contains(where: { $0.location.backend == backend.id })
+            else { return [newFolder] }
+            let renameBookmark = UIAction(title: String(localized: "Rename Folder Bookmark…"), image: UIImage(systemName: "pencil")) { [weak presenter] _ in
+                guard let presenter else { return }
+                let prompt = AlertInputViewController(
+                    title: String.LocalizationValue("Rename Folder Bookmark…"),
+                    message: String.LocalizationValue("Choose the name displayed in Fila."),
+                    placeholder: String.LocalizationValue("Name"),
+                    text: backend.root.displayName,
+                    doneButtonText: String.LocalizationValue("Save"),
+                ) { name in
+                    do { try AuthorizedFolders.shared.setCustomName(name, for: backend.id) }
+                    catch { self.reportFileActionError(error) }
+                }
+                presenter.present(prompt, animated: true)
+            }
+            return [newFolder, renameBookmark]
         }
         guard let path = try? directory.appending(entry.name) else { return [] }
         let rename = UIAction(title: String(localized: "Rename"), image: UIImage(systemName: "pencil")) { [weak presenter] _ in

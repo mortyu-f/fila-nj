@@ -31,7 +31,7 @@ struct SidebarPlace: Hashable {
             // The container's Documents in a sandboxed process, the user's
             // home on a device that can see it.
             if row.id == LocalFileBackend.placeID(.root) {
-                title = String(localized: "Home")
+                title = String(localized: "Fila Documents")
             } else if besideBootstrapHome {
                 title = String(localized: "Mobile (System)")
             } else {

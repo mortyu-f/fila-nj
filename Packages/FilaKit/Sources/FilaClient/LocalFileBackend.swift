@@ -43,7 +43,7 @@ public class LocalFileBackend: FileBackend {
     }
 
     public let id: BackendID
-    public let root: BackendRoot
+    public private(set) var root: BackendRoot
     /// The absolute path `root` stands for. `/` for the full backend.
     public let rootPath: String
     /// The local file layer: descriptors, attributes, jobs. Consumers that
@@ -131,6 +131,12 @@ public class LocalFileBackend: FileBackend {
     static let fullRootFavorites: [ServicePath] = [
         "var/mobile/Documents", "var/mobile/Library/Preferences", "etc",
     ].compactMap { try? ServicePath($0) }
+
+    public func setDisplayName(_ name: String) {
+        guard name != root.displayName else { return }
+        root = BackendRoot(location: root.location, kind: root.kind, displayName: name, artworkName: root.artworkName, detail: root.detail)
+        publish()
+    }
 
     public func fileService() async throws -> any FileService {
         service

@@ -177,9 +177,15 @@
             collectionView.dragInteractionEnabled = true
             sidebarTask = Task { [weak self] in
                 guard let self else { return }
+                var rootName = backend.root.displayName
                 for await snapshot in backend.sidebarUpdates() {
                     guard !Task.isCancelled else { return }
                     favoritesSnapshot = Set(snapshot.favorites.compactMap(\.path))
+                    if rootName != backend.root.displayName {
+                        rootName = backend.root.displayName
+                        if path.isRoot { title = rootName }
+                        reloadDecoration()
+                    }
                 }
             }
         }

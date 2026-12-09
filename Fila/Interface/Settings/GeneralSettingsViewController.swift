@@ -271,7 +271,7 @@ final class GeneralSettingsViewController: UITableViewController {
         switch preset {
         case .root:
             if case .local(.container) = FileSession.shared.hello?.backend {
-                return String(localized: "Home")
+                return String(localized: "Fila Documents")
             }
             return String(localized: "Root")
         case .bootstrap: return String(localized: "Bootstrap")
