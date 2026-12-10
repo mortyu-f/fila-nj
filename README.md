@@ -30,7 +30,7 @@ When sideloading, provision the same App Group for Fila and its Save to Fila ext
 
 ## Features
 
-- **Organize**: Copy, move, rename, and delete files. Deleted items go to Trash by default, where you can restore them. Keep folders open in tabs, drag items between tabs and into other apps, and return to saved or recently visited locations through Favorites and Recents.
+- **Organize**: Copy, move, rename, and delete files. Deleted items go to Trash by default, where you can restore them. Keep folders open in tabs, drag items between tabs and into other apps, and return to saved locations through Favorites.
 - **Search**: Find files and folders by name. Search does not look inside file contents.
 - **Network shares**: Add SMB servers in Settings → Servers. Saved shares appear in the sidebar and browse like any other folder. Included in every package, the `.ipa` as well.
 - **Apps**: Browse installed apps and open their bundle or data folder when your installation allows it. Install `.deb`, `.tipa`, and `.ipa` packages straight from the file list.

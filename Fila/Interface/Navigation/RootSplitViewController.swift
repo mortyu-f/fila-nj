@@ -208,12 +208,14 @@ final class RootSplitViewController: UISplitViewController {
             .filter { $0 !== toggle && $0 !== back }
         // An editor or selection mode owns its Cancel/guarded Back. Keep that
         // exit intact, rather than creating another route around its save guard.
+        let atFolderRoot = isFolderRoot(controller)
         if !controller.isEditing, !item.hidesBackButton {
-            if isCollapsed, isAuthorizedFolderRoot(controller), buttons.isEmpty {
-                back.menu = nil
-                buttons.insert(back, at: 0)
-            } else if !ancestors.isEmpty, buttons.isEmpty {
-                back.menu = UIMenu(children: ancestors.reversed().map { destination in
+            if !atFolderRoot, !ancestors.isEmpty, buttons.isEmpty {
+                // A network or authorized folder root ends the visible Back
+                // history, even when a local page still backs the tab.
+                let boundary = ancestors.lastIndex(where: isFolderRoot)
+                let history = boundary.map { ancestors[$0...] } ?? ancestors[...]
+                back.menu = UIMenu(children: history.reversed().map { destination in
                     UIAction(
                         title: destination.navigationItem.title ?? destination.title ?? String(localized: "Back"),
                     ) { [weak self, weak destination] _ in
@@ -231,13 +233,11 @@ final class RootSplitViewController: UISplitViewController {
             // Custom leading items suppress UIKit's default Back control.
             // Keep its native edge transition, subject to editor guards.
             navigation.interactivePopGestureRecognizer?.delegate = self
-            // The Places page is the folder browser's own control, and on a
-            // phone it is the only way into it: the Go menu and the
-            // breadcrumb's long press are its destinations flattened into a
-            // menu, not the page. A viewer, an editor, a settings page or the
-            // tab overview is not a folder and has no places to jump to; they
-            // keep Back alone.
-            if !inSidebar, controller is FileBrowserViewController {
+            if (!inSidebar && (atFolderRoot || controller is FileBrowserViewController))
+                || (atFolderRoot && !ancestors.isEmpty && buttons.isEmpty)
+            {
+                // A custom item at the root also suppresses UIKit's Back to
+                // the local page retained under a remote browser.
                 buttons.append(toggle)
             }
         }
@@ -262,9 +262,11 @@ final class RootSplitViewController: UISplitViewController {
         return ![root, URL(fileURLWithPath: root).resolvingSymlinksInPath().path].contains(directory)
     }
 
-    private func isAuthorizedFolderRoot(_ controller: UIViewController) -> Bool {
-        guard let browser = controller as? FileServiceBrowserViewController else { return false }
-        return browser.path.isRoot && AuthorizedFolders.owns(browser.backend.id)
+    private func isFolderRoot(_ controller: UIViewController) -> Bool {
+        if let browser = controller as? FileBrowserViewController {
+            return !hasParent(browser.directory)
+        }
+        return (controller as? FileServiceBrowserViewController)?.path.isRoot == true
     }
 
     private func navigateBack(to requested: UIViewController? = nil) {
@@ -272,10 +274,7 @@ final class RootSplitViewController: UISplitViewController {
               !source.isEditing, !source.navigationItem.hidesBackButton,
               let navigation = source.navigationController,
               navigation.transitionCoordinator == nil else { return }
-        if requested == nil, isCollapsed, isAuthorizedFolderRoot(source) {
-            presentSidebar()
-            return
-        }
+        guard !isFolderRoot(source) else { return }
         if navigation.viewControllers.count == 1 {
             guard requested == nil, let browser = source as? FileBrowserViewController,
                   hasParent(browser.directory) else { return }
@@ -302,8 +301,7 @@ final class RootSplitViewController: UISplitViewController {
 
     /// Re-roots the current tab at `path`, without retaining the old location.
     ///
-    /// A jump and not a descent: this is what the sidebar's places, favorites
-    /// and recents do, and going to `/etc` from `/var/mobile/Documents` is not
+    /// The sidebar opens a place directly. Going to `/etc` from `/var/mobile/Documents` is not
     /// something Back should walk out of through somebody's Documents. Back out
     /// of the jump climbs `/etc`'s own chain instead. Each parent is created
     /// only when Back opens it, so an unseen ancestor is never a recent visit.
@@ -622,7 +620,7 @@ extension RootSplitViewController: UIGestureRecognizerDelegate {
               (navigation as? TabNavigationController)?.isTransitionPending != true,
               !top.isEditing, !top.navigationItem.hidesBackButton,
               !top.isModalInPresentation,
-              !(isCollapsed && isAuthorizedFolderRoot(top)) else { return false }
+              !isFolderRoot(top) else { return false }
         return true
     }
 }

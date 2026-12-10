@@ -14,7 +14,6 @@ final class SidebarViewController: UIViewController {
         case connections
         case favorites
         case mounts
-        case recents
 
         var title: String? {
             switch self {
@@ -23,7 +22,6 @@ final class SidebarViewController: UIViewController {
             case .connections: String(localized: "Servers")
             case .favorites: String(localized: "Favorites")
             case .mounts: String(localized: "Mount Points")
-            case .recents: String(localized: "Recents")
             }
         }
     }
@@ -33,7 +31,6 @@ final class SidebarViewController: UIViewController {
         case place(SidebarPlace)
         case favorite(String)
         case catalog(BackendID)
-        case recent(String)
         case mount(String)
         /// A remote file backend's root: a saved share. Opened from here,
         /// managed in Settings › Servers.
@@ -44,9 +41,9 @@ final class SidebarViewController: UIViewController {
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     /// Only the current eight rows' presentation; thumbnail reuse stays in ThumbnailService.
-    private var recentItems: [String: (image: UIImage?, name: String?, isDirectory: Bool)] = [:]
-    private var recentsDecoratedWithApplications = SystemCapabilities.showsApplications
-    private var recentImageTask: Task<Void, Never>?
+    private var favoriteItems: [String: (image: UIImage?, name: String?, isDirectory: Bool)] = [:]
+    private var favoritesDecoratedWithApplications = SystemCapabilities.showsApplications
+    private var favoriteImageTask: Task<Void, Never>?
     private var rebuildGeneration = UUID()
     private var isApplyingSnapshot = false
     private var openTask: Task<Void, Never>?
@@ -122,7 +119,7 @@ final class SidebarViewController: UIViewController {
     }
 
     deinit {
-        recentImageTask?.cancel()
+        favoriteImageTask?.cancel()
         openTask?.cancel()
         mountTask?.cancel()
         sidebarTask?.cancel()
@@ -209,14 +206,14 @@ final class SidebarViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        loadRecentImages(refresh: true)
+        loadFavoriteImages(refresh: true)
         probeTrash()
         loadMounts()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        recentImageTask?.cancel()
+        favoriteImageTask?.cancel()
         trashProbe?.cancel()
         mountTask?.cancel()
         openTask?.cancel()
@@ -310,8 +307,7 @@ final class SidebarViewController: UIViewController {
     }
 
     /// Every row is one line — a name beside its picture — so the list
-    /// reads at one rhythm. A recent's path is in its context menu and on
-    /// the screen it opens; the sidebar is not where it is read.
+    /// reads at one rhythm.
     private func configure(_ cell: IconRowCell, for item: Item) {
         var name: String
         var image: UIImage?
@@ -322,10 +318,10 @@ final class SidebarViewController: UIViewController {
             name = place.title
             let icon = FileActions.isTrash(place.path) && !trashHasItems ? .artwork("trash-empty") : place.icon
             image = FilePresentation.image(for: icon)
-        case let .favorite(path), let .recent(path):
+        case let .favorite(path):
             name = path == "/" ? "/" : URL(fileURLWithPath: path).lastPathComponent
-            image = recentItems[path]?.image ?? FilePresentation.image(kind: .directory, name: name)
-            if let displayName = recentItems[path]?.name {
+            image = favoriteItems[path]?.image ?? FilePresentation.image(kind: .directory, name: name)
+            if let displayName = favoriteItems[path]?.name {
                 name = displayName
                 color = .systemBrown
             }
@@ -375,31 +371,27 @@ final class SidebarViewController: UIViewController {
     @objc private func rebuild() {
         let generation = UUID()
         rebuildGeneration = generation
-        recentImageTask?.cancel()
+        favoriteImageTask?.cancel()
         // Coalesce notifications while UIKit finishes the current animation.
         // Its completion will restart from the newest preferences.
         guard !isApplyingSnapshot else { return }
         isApplyingSnapshot = true
         updateBarButtons()
-        // Capped: the sidebar is a shortcut list, not a history browser, and a
-        // hundred rows of recents pushes everything else off the screen.
-        let recents = session.recentPaths(limit: 8)
         let favorites = session.favoritePaths
         // Cached names and icons were looked up under the old Applications
         // setting; a container decorated as "Safari" must not stay that way
         // after the setting that allowed it is off.
-        if recentsDecoratedWithApplications != SystemCapabilities.showsApplications {
-            recentsDecoratedWithApplications = SystemCapabilities.showsApplications
-            recentItems = [:]
+        if favoritesDecoratedWithApplications != SystemCapabilities.showsApplications {
+            favoritesDecoratedWithApplications = SystemCapabilities.showsApplications
+            favoriteItems = [:]
         }
-        recentItems = recentItems.filter { recents.contains($0.key) || favorites.contains($0.key) }
+        favoriteItems = favoriteItems.filter { favorites.contains($0.key) }
         let sections: [(Section, [Item])] = [
             (.places, presets),
             (.authorizedFolders, AuthorizedFolders.shared.roots.map { .connection($0.location.backend) }),
             (.connections, connections),
-            (.favorites, favorites.filter { recentItems[$0]?.isDirectory == true }.map(Item.favorite)),
+            (.favorites, favorites.filter { favoriteItems[$0]?.isDirectory == true }.map(Item.favorite)),
             (.mounts, mounts.map { Item.mount($0.path) }),
-            (.recents, recents.filter { recentItems[$0]?.isDirectory == true }.map(Item.recent)),
         ].filter { !$0.1.isEmpty }
         let previous = dataSource.snapshot()
         let collapsed = Set(previous.sectionIdentifiers.filter { section in
@@ -469,7 +461,7 @@ final class SidebarViewController: UIViewController {
         }
         isApplyingSnapshot = false
         refreshVisibleRows()
-        loadRecentImages()
+        loadFavoriteImages()
     }
 
     private func refreshVisibleRows() {
@@ -484,13 +476,13 @@ final class SidebarViewController: UIViewController {
         }
     }
 
-    private func loadRecentImages(refresh: Bool = false) {
-        recentImageTask?.cancel()
+    private func loadFavoriteImages(refresh: Bool = false) {
+        favoriteImageTask?.cancel()
         guard !isApplyingSnapshot, viewIfLoaded?.window != nil else { return }
-        let paths = (session.favoritePaths + session.recentPaths(limit: 8))
-            .filter { refresh || recentItems[$0] == nil }
+        let paths = session.favoritePaths
+            .filter { refresh || favoriteItems[$0] == nil }
         guard !paths.isEmpty else { return }
-        recentImageTask = Task { [weak self, session] in
+        favoriteImageTask = Task { [weak self, session] in
             let decoration = await SystemCapabilities.applications?.decorationLookup() ?? { _ in nil }
             // One bounded sequence, never one task per cell or per scroll event.
             var loaded = Set<String>()
@@ -511,37 +503,11 @@ final class SidebarViewController: UIViewController {
                     image = await artwork.icon(for: identifier)
                 }
                 guard let self, !Task.isCancelled else { return }
-                self.recentItems[path] = (image, presentation?.name, node.isNavigable)
+                self.favoriteItems[path] = (image, presentation?.name, node.isNavigable)
                 didLoad = true
             }
             guard didLoad, !Task.isCancelled else { return }
             self?.rebuild()
-        }
-    }
-
-    private func openRecent(_ path: String) {
-        openTask = Task { [weak self, session] in
-            do {
-                let details = try await session.perform(retryOnDisconnect: true) { try await $0.details(of: path) }
-                guard let self, !Task.isCancelled, viewIfLoaded?.window != nil,
-                      navigationController?.topViewController === self, let shell else { return }
-                if details.node.isNavigable {
-                    shell.open(path)
-                } else {
-                    session.forgetVisit(path)
-                }
-            } catch let failure as FilaFailure {
-                guard let self, !Task.isCancelled, self.viewIfLoaded?.window != nil,
-                      self.navigationController?.topViewController === self else { return }
-                // A recent that no longer exists is not worth an alert, and
-                // not worth keeping: the entry goes, the sidebar rebuilds.
-                if failure.code == .notFound || failure.systemError == ENOENT {
-                    session.forgetVisit(path)
-                    Toast.show(String(localized: "Removed from Recents"))
-                    return
-                }
-                self.report(failure)
-            } catch {}
         }
     }
 
@@ -638,8 +604,6 @@ extension SidebarViewController: UICollectionViewDelegate {
             open(place.path)
         case let .favorite(path), let .mount(path):
             open(path)
-        case let .recent(path):
-            openRecent(path)
         case let .catalog(id), let .connection(id):
             // Stays selected, like a place: the row is where the content
             // column now is. A deselect here was a second fade right after

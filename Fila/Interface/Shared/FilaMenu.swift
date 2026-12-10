@@ -19,7 +19,7 @@ enum FilaMenu {
     }
 
     /// The sidebar's sections as submenus, in its order and with its
-    /// pictures — Places, Servers, Favorites, Mount Points, Recents — so no
+    /// pictures — Places, Servers, Favorites, Mount Points — so no
     /// menu that jumps somewhere offers less than the sidebar does.
     /// `openLocation` nil leaves out what is not a folder: a catalogue and
     /// a server, for a picker that can only choose a folder.
@@ -206,7 +206,6 @@ enum FilaMenu {
         let folder = FilePresentation.image(for: .artwork("folder"))
         let drive = FilePresentation.image(for: .artwork("drive-internal"))
         let favorites = session.favoritePaths
-        let recents = session.recentPaths(limit: 8)
         // As the sidebar: an empty list is no row, and a sandboxed process
         // has no mount table to show.
         var menus: [UIMenu] = []
@@ -224,13 +223,6 @@ enum FilaMenu {
                 title: String(localized: "Mount Points"),
                 image: compositeIcon(Array(repeating: drive, count: 4).compactMap(\.self)) ?? drive,
                 children: [mounts],
-            ))
-        }
-        if !recents.isEmpty {
-            menus.append(UIMenu(
-                title: String(localized: "Recents"),
-                image: compositeIcon(recents.compactMap(folderIcon(named:))) ?? folder,
-                children: [folders({ recents }, attributes: attributes, open: open)],
             ))
         }
         return menus
