@@ -198,7 +198,7 @@ final class FileActions {
         // used to answer with are written down.
         let shareSheet: [UIMenuElement] = node.isShareable ? [
             UIAction(
-                title: String(localized: "Open With…"),
+                title: String(localized: "Share"),
                 image: UIImage(systemName: "square.and.arrow.up"),
             ) { [self] _ in
                 confirm { self.share([path]) }
@@ -500,24 +500,9 @@ final class FileActions {
     }
 
     func share(_ paths: [String]) {
-        guard let first = paths.first else { return }
-        presenter?.setEditing(false, animated: true)
-        Task {
-            do {
-                let url = try await session.stage(first)
-                let directory = url.deletingLastPathComponent()
-                guard let presenter = activePresenter else {
-                    try? FileManager.default.removeItem(at: directory)
-                    return
-                }
-                let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-                sheet.completionWithItemsHandler = { _, _, _, _ in
-                    try? FileManager.default.removeItem(at: directory)
-                }
-                presenter.anchor(sheet, to: presenter.view)
-                presenter.present(sheet, animated: true)
-            } catch { report(error) }
-        }
+        guard !paths.isEmpty, let presenter = activePresenter else { return }
+        presenter.setEditing(false, animated: true)
+        FileShare.present(paths.map(FileReference.local), from: presenter)
     }
 
     /// Keep an editor from accepting new changes while its file is renamed or

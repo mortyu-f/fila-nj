@@ -20,7 +20,7 @@ final class SidebarViewController: UIViewController {
             case .places: String(localized: "Places")
             case .authorizedFolders: AuthorizedFolders.title
             case .connections: String(localized: "Servers")
-            case .favorites: String(localized: "Favorites")
+            case .favorites: String(localized: "Personal Favorites")
             case .mounts: String(localized: "Mount Points")
             }
         }
@@ -29,7 +29,7 @@ final class SidebarViewController: UIViewController {
     private enum Item: Hashable {
         case header(Section)
         case place(SidebarPlace)
-        case favorite(String)
+        case favorite(FileLocation)
         case catalog(BackendID)
         case mount(String)
         /// A remote file backend's root: a saved share. Opened from here,
@@ -40,10 +40,6 @@ final class SidebarViewController: UIViewController {
     private let session = FileSession.shared
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
-    /// Only the current eight rows' presentation; thumbnail reuse stays in ThumbnailService.
-    private var favoriteItems: [String: (image: UIImage?, name: String?, isDirectory: Bool)] = [:]
-    private var favoritesDecoratedWithApplications = SystemCapabilities.showsApplications
-    private var favoriteImageTask: Task<Void, Never>?
     private var rebuildGeneration = UUID()
     private var isApplyingSnapshot = false
     private var openTask: Task<Void, Never>?
@@ -119,7 +115,6 @@ final class SidebarViewController: UIViewController {
     }
 
     deinit {
-        favoriteImageTask?.cancel()
         openTask?.cancel()
         mountTask?.cancel()
         sidebarTask?.cancel()
@@ -206,14 +201,12 @@ final class SidebarViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        loadFavoriteImages(refresh: true)
         probeTrash()
         loadMounts()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        favoriteImageTask?.cancel()
         trashProbe?.cancel()
         mountTask?.cancel()
         openTask?.cancel()
@@ -311,20 +304,15 @@ final class SidebarViewController: UIViewController {
     private func configure(_ cell: IconRowCell, for item: Item) {
         var name: String
         var image: UIImage?
-        var color: UIColor = .label
         switch item {
         case .header: return
         case let .place(place):
             name = place.title
             let icon = FileActions.isTrash(place.path) && !trashHasItems ? .artwork("trash-empty") : place.icon
             image = FilePresentation.image(for: icon)
-        case let .favorite(path):
-            name = path == "/" ? "/" : URL(fileURLWithPath: path).lastPathComponent
-            image = favoriteItems[path]?.image ?? FilePresentation.image(kind: .directory, name: name)
-            if let displayName = favoriteItems[path]?.name {
-                name = displayName
-                color = .systemBrown
-            }
+        case let .favorite(location):
+            name = location.path.name ?? backend(for: location)?.root.displayName ?? "/"
+            image = FilePresentation.image(kind: .directory, name: name)
         case let .mount(path):
             guard let mount = mounts.first(where: { $0.path == path }) else { return }
             name = path == "/" ? String(localized: "Root") : (path as NSString).lastPathComponent
@@ -338,7 +326,7 @@ final class SidebarViewController: UIViewController {
             name = root.displayName
             image = SidebarLocation.image(for: root)
         }
-        cell.configure(name: name, image: image, nameColor: color, tintColor: .tintColor)
+        cell.configure(name: name, image: image, nameColor: .label, tintColor: .tintColor)
         if case .favorite = item {
             cell.showFavoriteBadge()
         }
@@ -371,26 +359,25 @@ final class SidebarViewController: UIViewController {
     @objc private func rebuild() {
         let generation = UUID()
         rebuildGeneration = generation
-        favoriteImageTask?.cancel()
         // Coalesce notifications while UIKit finishes the current animation.
         // Its completion will restart from the newest preferences.
         guard !isApplyingSnapshot else { return }
         isApplyingSnapshot = true
         updateBarButtons()
-        let favorites = session.favoritePaths
-        // Cached names and icons were looked up under the old Applications
-        // setting; a container decorated as "Safari" must not stay that way
-        // after the setting that allowed it is off.
-        if favoritesDecoratedWithApplications != SystemCapabilities.showsApplications {
-            favoritesDecoratedWithApplications = SystemCapabilities.showsApplications
-            favoriteItems = [:]
+        let model = BackendComposition.sidebar
+        var seen = Set<FileLocation>()
+        let favorites = model.order.flatMap { id in
+            model.contribution(of: id).favorites.compactMap { row -> Item? in
+                guard let path = row.path else { return nil }
+                let location = FileLocation(backend: id, path: path)
+                return seen.insert(location).inserted ? .favorite(location) : nil
+            }
         }
-        favoriteItems = favoriteItems.filter { favorites.contains($0.key) }
         let sections: [(Section, [Item])] = [
             (.places, presets),
             (.authorizedFolders, AuthorizedFolders.shared.roots.map { .connection($0.location.backend) }),
             (.connections, connections),
-            (.favorites, favorites.filter { favoriteItems[$0]?.isDirectory == true }.map(Item.favorite)),
+            (.favorites, favorites),
             (.mounts, mounts.map { Item.mount($0.path) }),
         ].filter { !$0.1.isEmpty }
         let previous = dataSource.snapshot()
@@ -461,7 +448,6 @@ final class SidebarViewController: UIViewController {
         }
         isApplyingSnapshot = false
         refreshVisibleRows()
-        loadFavoriteImages()
     }
 
     private func refreshVisibleRows() {
@@ -473,41 +459,6 @@ final class SidebarViewController: UIViewController {
             guard let item = dataSource.itemIdentifier(for: indexPath),
                   let cell = collectionView.cellForItem(at: indexPath) as? IconRowCell else { continue }
             configure(cell, for: item)
-        }
-    }
-
-    private func loadFavoriteImages(refresh: Bool = false) {
-        favoriteImageTask?.cancel()
-        guard !isApplyingSnapshot, viewIfLoaded?.window != nil else { return }
-        let paths = session.favoritePaths
-            .filter { refresh || favoriteItems[$0] == nil }
-        guard !paths.isEmpty else { return }
-        favoriteImageTask = Task { [weak self, session] in
-            let decoration = await SystemCapabilities.applications?.decorationLookup() ?? { _ in nil }
-            // One bounded sequence, never one task per cell or per scroll event.
-            var loaded = Set<String>()
-            var didLoad = false
-            for path in paths where loaded.insert(path).inserted {
-                guard !Task.isCancelled else { return }
-                guard let details = try? await session.perform(
-                    retryOnDisconnect: true,
-                    { try await $0.details(of: path) },
-                ) else { continue }
-                guard !Task.isCancelled else { return }
-                let node = details.node
-                let presentation = decoration(path)
-                var image = FilePresentation.image(for: node)
-                if let identifier = presentation?.applicationIdentifier,
-                   let artwork = SystemCapabilities.applicationArtwork
-                {
-                    image = await artwork.icon(for: identifier)
-                }
-                guard let self, !Task.isCancelled else { return }
-                self.favoriteItems[path] = (image, presentation?.name, node.isNavigable)
-                didLoad = true
-            }
-            guard didLoad, !Task.isCancelled else { return }
-            self?.rebuild()
         }
     }
 
@@ -535,16 +486,31 @@ final class SidebarViewController: UIViewController {
             let actions = UISwipeActionsConfiguration(actions: [remove])
             actions.performsFirstActionWithFullSwipe = false
             return actions
-        case let .favorite(path):
-            let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove")) { [session] _, _, done in
-                session.toggleFavorite(path)
-                done(true)
+        case let .favorite(location):
+            let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove from Favorites")) { [weak self] _, _, done in
+                done(self?.removeFavorite(location) == true)
             }
             return UISwipeActionsConfiguration(actions: [remove])
         default:
             return nil
         }
     }
+
+    private func backend(for location: FileLocation) -> (any FileBackend)? {
+        BackendComposition.fileBackends.first { $0.id == location.backend }
+    }
+
+    private func removeFavorite(_ location: FileLocation) -> Bool {
+        guard let backend = backend(for: location) else { return false }
+        do {
+            try backend.setFavorite(location.path, included: false)
+            return true
+        } catch {
+            FeedbackAlert.show(String(localized: "Operation Failed"), message: FailureMessage.text(for: error))
+            return false
+        }
+    }
+
     private func confirmFolderRemoval(_ id: BackendID) {
         guard let folder = AuthorizedFolders.shared.roots.first(where: { $0.location.backend == id }) else { return }
         let name = folder.displayName
@@ -578,7 +544,17 @@ extension SidebarViewController: UICollectionViewDelegate {
         contextMenuConfigurationForItemAt indexPath: IndexPath,
         point _: CGPoint,
     ) -> UIContextMenuConfiguration? {
-        guard case let .connection(id) = dataSource.itemIdentifier(for: indexPath), AuthorizedFolders.owns(id) else { return nil }
+        let item = dataSource.itemIdentifier(for: indexPath)
+        if case let .favorite(location) = item {
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                UIMenu(children: [
+                    UIAction(title: String(localized: "Remove from Favorites"), image: UIImage(systemName: "star.slash")) { [weak self] _ in
+                        _ = self?.removeFavorite(location)
+                    },
+                ])
+            }
+        }
+        guard case let .connection(id) = item, AuthorizedFolders.owns(id) else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             UIMenu(children: [
                 UIAction(title: String(localized: "Remove Folder Access"), image: UIImage(systemName: "folder.badge.minus"), attributes: .destructive) { [weak self] _ in
@@ -602,8 +578,15 @@ extension SidebarViewController: UICollectionViewDelegate {
             break
         case let .place(place):
             open(place.path)
-        case let .favorite(path), let .mount(path):
+        case let .mount(path):
             open(path)
+        case let .favorite(location):
+            let local = session.local
+            if location.backend == local.id {
+                open(local.absolutePath(location.path))
+            } else if let screen = SidebarLocation.screen(for: BackendLocation(backend: location.backend, item: location.path.description)) {
+                shell?.replace(screen)
+            }
         case let .catalog(id), let .connection(id):
             // Stays selected, like a place: the row is where the content
             // column now is. A deselect here was a second fade right after

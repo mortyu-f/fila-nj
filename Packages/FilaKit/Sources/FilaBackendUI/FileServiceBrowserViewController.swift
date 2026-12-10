@@ -34,7 +34,7 @@
             // owns the artwork always exists in the app.
             let icon = BackendScreens.shell?.fileIcon(named: entry.name, isDirectory: entry.entersDirectory)
             cell.configure(name: entry.name, detail: FileServiceBrowserViewController.detail(for: entry), image: icon)
-            cell.accessories = entry.entersDirectory ? [.disclosureIndicator()] : []
+            cell.accessories = [.multiselect(displayed: .whenEditing)] + (entry.entersDirectory ? [.disclosureIndicator(displayed: .whenNotEditing)] : [])
             cell.contentView.alpha = entry.isHidden ? 0.55 : 1
         }
 
@@ -56,7 +56,8 @@
 
         /// The ellipsis, and the clipboard beside it while something is held.
         private var barItems: [UIBarButtonItem] {
-            [actionsItem] + (BackendScreens.shell?.clipboard == nil ? [] : [clipboardItem])
+            guard !isEditing else { return [] }
+            return [actionsItem] + (BackendScreens.shell?.clipboard == nil ? [] : [clipboardItem])
         }
 
         @objc private func clipboardChanged() {
@@ -152,9 +153,14 @@
                 guard let self else { return }
                 BackendScreens.shell?.authorizeFolder(from: self)
             }
+            let select = UIAction(
+                title: String(localized: "Select", bundle: bundle),
+                image: UIImage(systemName: "checkmark.circle"),
+                attributes: visible.isEmpty ? .disabled : [],
+            ) { [weak self] _ in self?.setEditing(true, animated: true) }
             let edits = BackendScreens.shell?.editActions(in: backend, directory: path, entry: nil, from: self) ?? []
             return [
-                UIMenu(options: .displayInline, children: edits + [authorize]),
+                UIMenu(options: .displayInline, children: [select] + edits + [authorize]),
                 UIMenu(options: .displayInline, children: [toggle]),
                 UIMenu(options: .displayInline, children: [refresh]),
                 settingsMenuElement,
@@ -176,6 +182,8 @@
             collectionView.dragDelegate = self
             collectionView.dropDelegate = self
             collectionView.dragInteractionEnabled = true
+            collectionView.allowsSelectionDuringEditing = true
+            collectionView.allowsMultipleSelectionDuringEditing = true
             sidebarTask = Task { [weak self] in
                 guard let self else { return }
                 var rootName = backend.root.displayName
@@ -184,7 +192,7 @@
                     favoritesSnapshot = Set(snapshot.favorites.compactMap(\.path))
                     if rootName != backend.root.displayName {
                         rootName = backend.root.displayName
-                        if path.isRoot { title = rootName }
+                        if path.isRoot, !isEditing { title = rootName }
                         reloadDecoration()
                     }
                 }
@@ -272,6 +280,7 @@
 
         override public func loadDidComplete(received _: Int, elapsed _: TimeInterval, failed: Bool) async {
             guard !failed else { return }
+            if isEditing { updateSelection() }
             if !visitRecorded {
                 visitRecorded = true
                 try? backend.recordVisit(path)
@@ -287,6 +296,89 @@
                 self?.open(entry, at: location, from: presenter)
             }
             navigationController?.pushViewController(search, animated: true)
+        }
+
+        // MARK: - Selection
+
+        private var savedLeadingItems: [UIBarButtonItem]?
+        private var selectedEntries: [FileEntry] {
+            (collectionView.indexPathsForSelectedItems ?? []).sorted().compactMap { dataSource.itemIdentifier(for: $0) }
+        }
+
+        override public func setEditing(_ editing: Bool, animated: Bool) {
+            guard editing != isEditing else { return }
+            super.setEditing(editing, animated: animated)
+            if editing { savedLeadingItems = navigationItem.leftBarButtonItems }
+            holdsReloads = editing
+            for index in collectionView.indexPathsForSelectedItems ?? [] {
+                collectionView.deselectItem(at: index, animated: false)
+            }
+            collectionView.isEditing = editing
+            navigationItem.setHidesBackButton(editing, animated: animated)
+            navigationItem.leftBarButtonItems = editing ? [cancelSelection] : savedLeadingItems
+            if !editing { savedLeadingItems = nil }
+            trailingNavigationItems = barItems
+            updateSelection()
+        }
+
+        private func updateSelection() {
+            guard isEditing else {
+                navigationItem.title = path.name ?? backend.root.displayName
+                setToolbarOverride(nil, animated: false)
+                return
+            }
+            let entries = selectedEntries
+            navigationItem.title = entries.isEmpty ? String(localized: "Select Items", bundle: bundle)
+                : String(localized: "\(entries.count) Selected", bundle: bundle)
+            let canTransfer = !entries.isEmpty && entries.allSatisfy { $0.kind == .file || $0.kind == .directory }
+            copySelection.isEnabled = canTransfer
+            moveSelection.isEnabled = canTransfer
+            let canShare = !entries.isEmpty && entries.allSatisfy { $0.kind == .file }
+            let items: [UIBarButtonItem] = [.flexibleSpace(), copySelection, moveSelection]
+                + (canShare ? [shareSelection] : []) + [.flexibleSpace()]
+            if toolbarOverride?.count != items.count { setToolbarOverride(items, animated: true) }
+        }
+
+        private lazy var cancelSelection = UIBarButtonItem(
+            image: UIImage(systemName: "xmark"),
+            primaryAction: UIAction { [weak self] _ in self?.setEditing(false, animated: true) },
+        ).then { $0.accessibilityLabel = String(localized: "Cancel", bundle: bundle) }
+
+        private lazy var copySelection = UIBarButtonItem(
+            image: UIImage(systemName: "doc.on.doc"),
+            primaryAction: UIAction { [weak self] _ in self?.takeSelection(cut: false) },
+        ).then { $0.accessibilityLabel = String(localized: "Copy", bundle: bundle) }
+
+        private lazy var moveSelection = UIBarButtonItem(
+            image: UIImage(systemName: "scissors"),
+            primaryAction: UIAction { [weak self] _ in self?.takeSelection(cut: true) },
+        ).then { $0.accessibilityLabel = String(localized: "Move", bundle: bundle) }
+
+        private lazy var shareSelection = UIBarButtonItem(
+            image: UIImage(systemName: "square.and.arrow.up"),
+            primaryAction: UIAction { [weak self] _ in
+                guard let self else { return }
+                let entries = selectedEntries
+                guard !entries.isEmpty, entries.allSatisfy({ $0.kind == .file }) else { return }
+                let files = locations(for: entries)
+                guard files.count == entries.count else { return }
+                setEditing(false, animated: true)
+                BackendScreens.shell?.shareFiles(files, from: self)
+            },
+        ).then { $0.accessibilityLabel = String(localized: "Share", bundle: bundle) }
+
+        private func takeSelection(cut: Bool) {
+            let entries = selectedEntries
+            guard !entries.isEmpty, entries.allSatisfy({ $0.kind == .file || $0.kind == .directory }) else { return }
+            BackendScreens.shell?.takeToClipboard(locations(for: entries), cut: cut)
+            setEditing(false, animated: true)
+        }
+
+        private func locations(for entries: [FileEntry]) -> [FileLocation] {
+            entries.compactMap { entry in
+                guard let child = try? path.appending(entry.name) else { return nil }
+                return FileLocation(backend: backend.id, path: child)
+            }
         }
 
         // MARK: - Opening
@@ -444,9 +536,14 @@
 
     extension FileServiceBrowserViewController: UICollectionViewDelegate {
         public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+            guard !isEditing else { updateSelection(); return }
             collectionView.deselectItem(at: indexPath, animated: true)
             guard let entry = dataSource.itemIdentifier(for: indexPath) else { return }
             open(entry)
+        }
+
+        public func collectionView(_: UICollectionView, didDeselectItemAt _: IndexPath) {
+            if isEditing { updateSelection() }
         }
 
         public func collectionView(
@@ -454,7 +551,7 @@
             contextMenuConfigurationForItemAt indexPath: IndexPath,
             point _: CGPoint,
         ) -> UIContextMenuConfiguration? {
-            guard let entry = dataSource.itemIdentifier(for: indexPath) else { return nil }
+            guard !isEditing, let entry = dataSource.itemIdentifier(for: indexPath) else { return nil }
             holdsReloads = true
             return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
                 guard let self else { return nil }
@@ -480,6 +577,15 @@
                         title: String(localized: "Save to Fila…", bundle: bundle),
                         image: UIImage(systemName: "square.and.arrow.down"),
                     ) { [weak self] _ in self?.save(entry) })
+                }
+                if entry.kind == .file, let location = locations(for: [entry]).first {
+                    children.append(UIAction(
+                        title: String(localized: "Share", bundle: bundle),
+                        image: UIImage(systemName: "square.and.arrow.up"),
+                    ) { [weak self] _ in
+                        guard let self else { return }
+                        BackendScreens.shell?.shareFiles([location], from: self)
+                    })
                 }
                 // Copy and Move put the entry's location on the app's clipboard,
                 // to be pasted into any file backend; a link is not carried

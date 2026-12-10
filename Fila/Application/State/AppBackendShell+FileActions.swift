@@ -1,9 +1,14 @@
 import AlertController
 import FilaBackendKit
+import FilaBackendUI
 import FilaProtocol
 import UIKit
 
 extension AppBackendShell {
+    func shareFiles(_ files: [FileLocation], from presenter: UIViewController) {
+        FileShare.present(files.map(FileReference.remote), from: presenter)
+    }
+
     func authorizeFolder(from presenter: UIViewController) {
         AuthorizedFolders.shared.request(from: presenter) { [weak presenter] location in
             guard let screen = SidebarLocation.screen(for: location) else { return }

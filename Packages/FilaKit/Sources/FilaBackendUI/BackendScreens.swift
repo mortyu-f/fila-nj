@@ -98,6 +98,7 @@
         /// `Notification.Name.filaClipboardChanged` says when to ask again.
         var clipboard: BackendClipboardSummary? { get }
 
+        func shareFiles(_ files: [FileLocation], from presenter: UIViewController)
         func authorizeFolder(from presenter: UIViewController)
         func editActions(in backend: any FileBackend, directory: ServicePath, entry: FileEntry?, from presenter: UIViewController) -> [UIMenuElement]
         /// Puts `items` on the app's clipboard, replacing what was there.

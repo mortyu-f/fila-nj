@@ -356,7 +356,17 @@ final class RootSplitViewController: UISplitViewController {
         confirmLeavingContent { [weak self] in
             guard let self else { return }
             dismissSidebarSheet()
-            if isCollapsed {
+            if let browser = viewController as? FileServiceBrowserViewController {
+                // A saved folder is a jump into its own directory tree.
+                var folders = [browser]
+                var parent = browser.path.parent
+                while let path = parent {
+                    folders.append(FileServiceBrowserViewController(backend: browser.backend, path: path))
+                    parent = path.parent
+                }
+                content.navigation?.setViewControllers(Array(folders.reversed()), animated: false)
+                if !isCollapsed { show(.secondary) }
+            } else if isCollapsed {
                 var stack = content.navigation?.viewControllers ?? []
                 // The same catalogue twice is the same place: a second tap on
                 // its row replaces the page rather than stacking another copy.

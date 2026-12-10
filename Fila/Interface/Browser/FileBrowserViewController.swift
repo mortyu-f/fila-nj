@@ -854,44 +854,25 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
             item.isEnabled = count > 0
         }
 
-        // A count update changes the existing controls without replacing the
-        // toolbar, including when select(_:) follows entry into selection mode.
-        guard toolbarOverride?.first !== items.selectAll else { return }
+        let share = canShareSelection ? [items.share] : []
+        let toolbar: [UIBarButtonItem]
         if isTrash {
-            // Two verbs in the trash: back where it came from, or gone for good.
-            setToolbarOverride(
-                [items.selectAll, .flexibleSpace(), items.putBack, .flexibleSpace(), items.delete],
-                animated: false,
-            )
+            toolbar = [items.selectAll, .flexibleSpace(), items.putBack, .flexibleSpace(), items.delete]
         } else if #available(iOS 26.0, *) {
-            setToolbarOverride(
-                [
-                    items.selectAll,
-                    .flexibleSpace(),
-                    items.copy,
-                    items.move,
-                    items.compress,
-                    .flexibleSpace(),
-                    items.delete,
-                ],
-                animated: animated,
-            )
+            toolbar = [items.selectAll, .flexibleSpace(), items.copy, items.move, items.compress]
+                + share + [.flexibleSpace(), items.delete]
         } else {
-            setToolbarOverride(
-                [
-                    items.selectAll,
-                    .flexibleSpace(),
-                    items.copy,
-                    .flexibleSpace(),
-                    items.move,
-                    .flexibleSpace(),
-                    items.compress,
-                    .flexibleSpace(),
-                    items.delete,
-                ],
-                animated: false,
-            )
+            toolbar = [items.selectAll, .flexibleSpace(), items.copy, .flexibleSpace(), items.move, .flexibleSpace(), items.compress]
+                + (share.isEmpty ? [] : [.flexibleSpace()] + share) + [.flexibleSpace(), items.delete]
         }
+        if toolbarOverride?.first !== items.selectAll || toolbarOverride?.count != toolbar.count {
+            setToolbarOverride(toolbar, animated: animated)
+        }
+    }
+
+    private var canShareSelection: Bool {
+        let selected = selectedNodes()
+        return !isTrash && !selected.isEmpty && selected.count == selectedCount && selected.allSatisfy(\.isShareable)
     }
 
     /// Keep the buttons alive across count changes so UIKit owns the native
@@ -901,6 +882,7 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         copy: UIBarButtonItem,
         move: UIBarButtonItem,
         compress: UIBarButtonItem,
+        share: UIBarButtonItem,
         putBack: UIBarButtonItem,
         delete: UIBarButtonItem,
     ) = {
@@ -932,6 +914,12 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         )
         compress.accessibilityLabel = String(localized: "Compress as…")
         compress.title = String(localized: "Compress as…")
+        let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in
+            guard let self, canShareSelection else { return }
+            FileActions(presenter: self, directory: directory).share(selectedPaths())
+        })
+        share.accessibilityLabel = String(localized: "Share")
+        share.title = String(localized: "Share")
         let putBack = UIBarButtonItem(
             image: UIImage(systemName: "arrow.uturn.backward"),
             primaryAction: UIAction { [weak self] _ in
@@ -961,7 +949,7 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
                 item.identifier = identifier
             }
         }
-        return (selectAll, copy, move, compress, putBack, delete)
+        return (selectAll, copy, move, compress, share, putBack, delete)
     }()
 
     /// The trailing bar item groups creation, display preferences, and navigation.
@@ -1055,10 +1043,14 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         updateChrome()
     }
 
-    func selectedPaths() -> [String] {
+    private func selectedNodes() -> [FileNode] {
         (collectionView.indexPathsForSelectedItems ?? [])
+            .sorted()
             .compactMap { dataSource.itemIdentifier(for: $0) }
-            .map(path(of:))
+    }
+
+    func selectedPaths() -> [String] {
+        selectedNodes().map(path(of:))
     }
 
     // MARK: - Keyboard
