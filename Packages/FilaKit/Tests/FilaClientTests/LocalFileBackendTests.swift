@@ -38,13 +38,14 @@ struct LocalFileBackendTests {
     }
 
     @Test
-    func `The sandboxed backend starts at Documents and holds in-process access`() {
+    func `The sandboxed backend uses the supplied document root or its app-local fallback`() {
         let backend = SandboxedLocalFileBackend(documents: URL(fileURLWithPath: scratch.root, isDirectory: true), storage: MemoryStorage())
         #expect(backend.rootPath == scratch.root)
         #expect(backend.access is LocalFileService)
-        // Resolved at construction, not stored: the default is this process's
-        // own Documents directory, wherever the container is today.
-        #expect(SandboxedLocalFileBackend(storage: MemoryStorage()).rootPath.hasSuffix("/Documents"))
+        // With no shared group, a sandboxed build keeps a local-only
+        // workspace in Application Support.
+        let fallback = SandboxedLocalFileBackend(storage: MemoryStorage())
+        #expect(fallback.rootPath.hasSuffix("/Library/Application Support/Fila Documents"))
     }
 
     @Test
