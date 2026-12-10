@@ -159,8 +159,10 @@
                 attributes: visible.isEmpty ? .disabled : [],
             ) { [weak self] _ in self?.setEditing(true, animated: true) }
             let edits = BackendScreens.shell?.editActions(in: backend, directory: path, entry: nil, from: self) ?? []
+            let clipboard = cancelPasteAction.map { [UIMenu(options: .displayInline, children: [$0])] } ?? []
             return [
                 UIMenu(options: .displayInline, children: [select] + edits + [authorize]),
+            ] + clipboard + [
                 UIMenu(options: .displayInline, children: [toggle]),
                 UIMenu(options: .displayInline, children: [refresh]),
                 settingsMenuElement,
@@ -330,11 +332,18 @@
             let entries = selectedEntries
             navigationItem.title = entries.isEmpty ? String(localized: "Select Items", bundle: bundle)
                 : String(localized: "\(entries.count) Selected", bundle: bundle)
+            let allSelected = !visible.isEmpty && entries.count == visible.count
+            selectAllSelection.image = UIImage(systemName: allSelected ? "checkmark.circle.fill" : "checkmark.circle")
+            selectAllSelection.title = allSelected ? String(localized: "Deselect All", bundle: bundle)
+                : String(localized: "Select All", bundle: bundle)
+            selectAllSelection.accessibilityLabel = selectAllSelection.title
+            selectAllSelection.isEnabled = !visible.isEmpty
+            invertSelection.isEnabled = !visible.isEmpty
             let canTransfer = !entries.isEmpty && entries.allSatisfy { $0.kind == .file || $0.kind == .directory }
             copySelection.isEnabled = canTransfer
             moveSelection.isEnabled = canTransfer
             let canShare = !entries.isEmpty && entries.allSatisfy { $0.kind == .file }
-            let items: [UIBarButtonItem] = [.flexibleSpace(), copySelection, moveSelection]
+            let items: [UIBarButtonItem] = [selectAllSelection, invertSelection, .flexibleSpace(), copySelection, moveSelection]
                 + (canShare ? [shareSelection] : []) + [.flexibleSpace()]
             if toolbarOverride?.count != items.count { setToolbarOverride(items, animated: true) }
         }
@@ -344,15 +353,33 @@
             primaryAction: UIAction { [weak self] _ in self?.setEditing(false, animated: true) },
         ).then { $0.accessibilityLabel = String(localized: "Cancel", bundle: bundle) }
 
+        private lazy var selectAllSelection = UIBarButtonItem(
+            image: UIImage(systemName: "checkmark.circle"),
+            primaryAction: UIAction { [weak self] _ in
+                guard let self, isEditing else { return }
+                let shouldSelect = selectedEntries.count != visible.count
+                setListingSelection { _ in shouldSelect }
+                updateSelection()
+            },
+        )
+
+        private lazy var invertSelection = makeInvertSelectionItem { [weak self] in self?.updateSelection() }
+
         private lazy var copySelection = UIBarButtonItem(
             image: UIImage(systemName: "doc.on.doc"),
             primaryAction: UIAction { [weak self] _ in self?.takeSelection(cut: false) },
-        ).then { $0.accessibilityLabel = String(localized: "Copy", bundle: bundle) }
+        ).then {
+            $0.title = String(localized: "Copy", bundle: bundle)
+            $0.accessibilityLabel = $0.title
+        }
 
         private lazy var moveSelection = UIBarButtonItem(
             image: UIImage(systemName: "scissors"),
             primaryAction: UIAction { [weak self] _ in self?.takeSelection(cut: true) },
-        ).then { $0.accessibilityLabel = String(localized: "Move", bundle: bundle) }
+        ).then {
+            $0.title = String(localized: "Move", bundle: bundle)
+            $0.accessibilityLabel = $0.title
+        }
 
         private lazy var shareSelection = UIBarButtonItem(
             image: UIImage(systemName: "square.and.arrow.up"),
@@ -365,7 +392,10 @@
                 setEditing(false, animated: true)
                 BackendScreens.shell?.shareFiles(files, from: self)
             },
-        ).then { $0.accessibilityLabel = String(localized: "Share", bundle: bundle) }
+        ).then {
+            $0.title = String(localized: "Share", bundle: bundle)
+            $0.accessibilityLabel = $0.title
+        }
 
         private func takeSelection(cut: Bool) {
             let entries = selectedEntries

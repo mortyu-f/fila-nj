@@ -200,6 +200,21 @@
             }
         }
 
+        /// Dismiss the pending clipboard contents from a folder's More menu.
+        public final var cancelPasteAction: UIAction? {
+            guard let shell = BackendScreens.shell, let clipboard = shell.clipboard else { return nil }
+            var attributes: UIMenuElement.Attributes = .destructive
+            if clipboard.isPasting { attributes.insert(.disabled) }
+            return UIAction(
+                title: String(localized: "Cancel Paste", bundle: .module),
+                image: UIImage(systemName: "xmark.circle"),
+                attributes: attributes,
+            ) { _ in
+                guard shell.clipboard?.isPasting == false else { return }
+                shell.clearClipboard()
+            }
+        }
+
         /// Settings, last in every page's More: each page's menu ends with it,
         /// so Settings is one menu away wherever the user is — the tab overview
         /// has no bar to hold it. Opened over this page's window.

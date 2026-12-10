@@ -146,6 +146,40 @@
             changesTask?.cancel()
         }
 
+        // MARK: - Selection
+
+        /// Applies to all displayed rows, including those outside the viewport.
+        public final func setListingSelection(_ isSelected: (Bool) -> Bool) {
+            let selected = Set(collectionView.indexPathsForSelectedItems ?? [])
+            for section in 0 ..< collectionView.numberOfSections {
+                for row in 0 ..< collectionView.numberOfItems(inSection: section) {
+                    let index = IndexPath(item: row, section: section)
+                    let wasSelected = selected.contains(index)
+                    let shouldSelect = isSelected(wasSelected)
+                    guard wasSelected != shouldSelect else { continue }
+                    if shouldSelect {
+                        collectionView.selectItem(at: index, animated: false, scrollPosition: [])
+                    } else {
+                        collectionView.deselectItem(at: index, animated: false)
+                    }
+                }
+            }
+        }
+
+        public final func makeInvertSelectionItem(onChange: @escaping @MainActor () -> Void) -> UIBarButtonItem {
+            let item = UIBarButtonItem(
+                image: UIImage(systemName: "circle.lefthalf.filled"),
+                primaryAction: UIAction { [weak self] _ in
+                    guard let self, isEditing else { return }
+                    setListingSelection { !$0 }
+                    onChange()
+                },
+            )
+            item.title = String(localized: "Invert Selection", bundle: .module)
+            item.accessibilityLabel = item.title
+            return item
+        }
+
         // MARK: - Hooks
 
         /// The list's layout. A plain list with a clear section background by

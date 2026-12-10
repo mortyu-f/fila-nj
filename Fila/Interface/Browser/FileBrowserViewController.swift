@@ -847,6 +847,7 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
             : String(localized: "Select All")
         items.selectAll.title = items.selectAll.accessibilityLabel
         items.selectAll.isEnabled = !visible.isEmpty
+        items.invert.isEnabled = !visible.isEmpty
         items.delete.image = UIImage(systemName: "trash")
         items.delete.accessibilityLabel = isTrash ? String(localized: "Delete Permanently") : deleteTitle
         items.delete.title = isTrash ? String(localized: "Delete Permanently") : deleteTitle
@@ -857,12 +858,12 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         let share = canShareSelection ? [items.share] : []
         let toolbar: [UIBarButtonItem]
         if isTrash {
-            toolbar = [items.selectAll, .flexibleSpace(), items.putBack, .flexibleSpace(), items.delete]
+            toolbar = [items.selectAll, items.invert, .flexibleSpace(), items.putBack, .flexibleSpace(), items.delete]
         } else if #available(iOS 26.0, *) {
-            toolbar = [items.selectAll, .flexibleSpace(), items.copy, items.move, items.compress]
+            toolbar = [items.selectAll, items.invert, .flexibleSpace(), items.copy, items.move, items.compress]
                 + share + [.flexibleSpace(), items.delete]
         } else {
-            toolbar = [items.selectAll, .flexibleSpace(), items.copy, .flexibleSpace(), items.move, .flexibleSpace(), items.compress]
+            toolbar = [items.selectAll, items.invert, .flexibleSpace(), items.copy, .flexibleSpace(), items.move, .flexibleSpace(), items.compress]
                 + (share.isEmpty ? [] : [.flexibleSpace()] + share) + [.flexibleSpace(), items.delete]
         }
         if toolbarOverride?.first !== items.selectAll || toolbarOverride?.count != toolbar.count {
@@ -879,6 +880,7 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
     /// glass group transition instead of receiving a new toolbar for every tap.
     private lazy var selectionToolbar: (
         selectAll: UIBarButtonItem,
+        invert: UIBarButtonItem,
         copy: UIBarButtonItem,
         move: UIBarButtonItem,
         compress: UIBarButtonItem,
@@ -889,10 +891,13 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         let selectAll = UIBarButtonItem(
             image: UIImage(systemName: "checkmark.circle"),
             primaryAction: UIAction { [weak self] _ in
-                guard let self else { return }
-                setAllSelected(selectedCount != visible.count)
+                guard let self, isEditing else { return }
+                let shouldSelect = selectedCount != visible.count
+                setListingSelection { _ in shouldSelect }
+                updateChrome()
             },
         )
+        let invert = makeInvertSelectionItem { [weak self] in self?.updateChrome() }
         let copy = UIBarButtonItem(
             image: UIImage(systemName: "doc.on.doc"),
             primaryAction: UIAction { [weak self] _ in self?.takeSelection(cut: false) },
@@ -935,11 +940,11 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         })
         delete.tintColor = .systemRed
         if #available(iOS 26.0, *) {
-            selectAll.sharesBackground = false
             putBack.sharesBackground = false
             delete.sharesBackground = false
             for (item, identifier) in [
                 (selectAll, "selectAll"),
+                (invert, "invertSelection"),
                 (copy, "copy"),
                 (move, "move"),
                 (compress, "compress"),
@@ -949,7 +954,7 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
                 item.identifier = identifier
             }
         }
-        return (selectAll, copy, move, compress, share, putBack, delete)
+        return (selectAll, invert, copy, move, compress, share, putBack, delete)
     }()
 
     /// The trailing bar item groups creation, display preferences, and navigation.
@@ -992,7 +997,8 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
                     guard let self else { return }
                     BackendScreens.shell?.authorizeFolder(from: self)
                 }
-                done(browserMenuElements(folderAction: folder, selectAction: select) + transfers + [authorize])
+                let clipboard = cancelPasteAction.map { [UIMenu(options: .displayInline, children: [$0])] } ?? []
+                done(browserMenuElements(folderAction: folder, selectAction: select) + clipboard + transfers + [authorize])
             },
         ])
     }
@@ -1028,18 +1034,6 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         guard let indexPath = dataSource.indexPath(for: node) else { return }
         setEditing(true, animated: true)
         collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
-        updateChrome()
-    }
-
-    private func setAllSelected(_ selected: Bool) {
-        for row in visible.indices {
-            let indexPath = IndexPath(item: row, section: 0)
-            if selected {
-                collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
-            } else {
-                collectionView.deselectItem(at: indexPath, animated: false)
-            }
-        }
         updateChrome()
     }
 
