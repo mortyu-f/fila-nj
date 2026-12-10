@@ -31,7 +31,7 @@ public class LocalFileBackend: FileBackend {
 
     /// What the app owns and the backend only points at.
     public struct Environment: Sendable {
-        /// The shared Inbox, when the app has one. Offered as a place.
+        /// Shared Fila Documents, when offered as a place outside this root.
         public var inboxDirectory: String?
         /// The volume whose trash the unprivileged backend shows.
         public var trashVolume: String
@@ -528,9 +528,8 @@ public class LocalFileBackend: FileBackend {
 /// default favourites — the container is small enough to see whole.
 @MainActor
 public final class SandboxedLocalFileBackend: LocalFileBackend {
-    /// `documents` defaults to the process's own Documents directory,
-    /// resolved now rather than stored: a container's installation UUID
-    /// is not a stable location.
+    /// `documents` is the shared root when the App Group is available.
+    /// Otherwise use an app-local directory under Application Support.
     public init(
         access: LocalFileService = LocalFileService(),
         documents: URL? = nil,
@@ -539,7 +538,7 @@ public final class SandboxedLocalFileBackend: LocalFileBackend {
     ) {
         super.init(
             access: access,
-            rootPath: (documents ?? SandboxedLocalFileBackend.documentsDirectory()).path,
+            rootPath: (documents ?? SandboxedLocalFileBackend.localFallbackDirectory()).path,
             displayName: "Documents",
             artworkName: "folder",
             storage: storage,
@@ -548,8 +547,12 @@ public final class SandboxedLocalFileBackend: LocalFileBackend {
         )
     }
 
-    static func documentsDirectory() -> URL {
-        let paths = NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)
-        return URL(fileURLWithPath: paths.first ?? NSHomeDirectory() + "/Documents", isDirectory: true)
+    private static func localFallbackDirectory() -> URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support", isDirectory: true)
+        let documents = support.appendingPathComponent("Fila Documents", isDirectory: true)
+        do { try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true) }
+        catch { FilaLog.warning("Could not open local Fila Documents: \(error)") }
+        return documents
     }
 }

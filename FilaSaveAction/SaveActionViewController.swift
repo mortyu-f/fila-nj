@@ -5,7 +5,7 @@ import Then
 import UIKit
 import UniformTypeIdentifiers
 
-/// Saves only user-selected file representations into the shared Inbox.
+/// Saves only user-selected file representations into shared Fila Documents.
 /// No daemon connection or private entitlements are used by this extension.
 final class SaveActionViewController: UIViewController {
     private var started = false
@@ -58,16 +58,16 @@ final class SaveActionViewController: UIViewController {
             var saved = 0
             do {
                 guard !providers.isEmpty, providers.count <= 100 else { throw POSIXError(.EINVAL) }
-                guard let group = SharedInbox.groupContainer() else { throw InboxUnavailable() }
-                let inbox = try SharedInbox.directory(in: group)
+                guard let group = SharedDocuments.groupContainer() else { throw DocumentsUnavailable() }
+                let documents = try SharedDocuments.directory(in: group)
                 for provider in providers {
-                    try await Self.save(provider, in: inbox)
+                    try await Self.save(provider, in: documents)
                     saved += 1
                 }
-                self?.status.text = String(localized: "Saved to Fila’s Inbox. Open Fila to view or move the files.")
+                self?.status.text = String(localized: "Saved to Fila Documents.")
             } catch {
                 self?.status.text = String(localized: "Unable to save all files. Open Fila to view any that were saved.") + "\n"
-                    + String(localized: "Saved \(saved) of \(providers.count) files to Fila’s Inbox.")
+                    + String(localized: "Saved \(saved) of \(providers.count) files to Fila Documents.")
                     + "\n\n" + error.localizedDescription
             }
             self?.activity.stopAnimating()
@@ -79,13 +79,13 @@ final class SaveActionViewController: UIViewController {
         extensionContext?.completeRequest(returningItems: nil)
     }
 
-    private struct InboxUnavailable: LocalizedError {
+    private struct DocumentsUnavailable: LocalizedError {
         var errorDescription: String? {
-            String(localized: "Fila’s shared Inbox is unavailable. The app and its sharing extension need the same App Group.")
+            String(localized: "Shared Fila Documents is unavailable. The app and its sharing extension need the same App Group.")
         }
     }
 
-    private static func save(_ provider: NSItemProvider, in inbox: URL) async throws {
+    private static func save(_ provider: NSItemProvider, in documents: URL) async throws {
         let type = provider.registeredTypeIdentifiers.first { candidate in
             guard let type = UTType(candidate) else { return false }
             return type.conforms(to: .data) && !type.conforms(to: .url)
@@ -104,7 +104,7 @@ final class SaveActionViewController: UIViewController {
                             url.stopAccessingSecurityScopedResource()
                         }
                     }
-                    try SharedInbox.save(url, suggestedName: suggestedName, in: inbox)
+                    try SharedDocuments.save(url, suggestedName: suggestedName, in: documents)
                     continuation.resume()
                 } catch { continuation.resume(throwing: error) }
             }

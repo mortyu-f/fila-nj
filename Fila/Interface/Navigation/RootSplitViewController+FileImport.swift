@@ -20,7 +20,7 @@ extension RootSplitViewController {
         Task { @MainActor in
             let session = FileSession.shared
             await session.ready()
-            if let first = urls.first {
+            if let first = urls.first, session.local.rootPath == "/" {
                 self.open(first.deletingLastPathComponent().path, select: first.lastPathComponent)
             }
             let names = urls.map(\.lastPathComponent)
@@ -30,9 +30,9 @@ extension RootSplitViewController {
             // file that only a copy of may cross over.
             let ours = paths.filter(isInsideThisApp)
             let theirs = paths.filter { !isInsideThisApp($0) }
-            // Offer the shared Inbox as the initial destination.
+            // Offer Fila Documents as the initial destination.
             let picker = SaveDestinationViewController(
-                directory: URL(fileURLWithPath: FileSession.shared.local.environment.inboxDirectory ?? FileSession.shared.local.rootPath, isDirectory: true),
+                directory: URL(fileURLWithPath: BackendComposition.host.inboxDirectory ?? session.local.rootPath, isDirectory: true),
                 message: theirs.isEmpty
                     ? String(localized: "\(listed) will be moved into the folder you choose.")
                     : String(localized: "\(listed) will be copied into the folder you choose."),
@@ -72,7 +72,7 @@ extension RootSplitViewController {
 
     private static let handedRoots: [String] = {
         var roots = [NSHomeDirectory()]
-        if let group = SharedInbox.groupContainer() {
+        if let group = SharedDocuments.groupContainer() {
             roots.append(group.path)
         }
         return roots.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path + "/" }

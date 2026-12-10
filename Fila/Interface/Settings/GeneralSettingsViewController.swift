@@ -32,7 +32,6 @@ final class GeneralSettingsViewController: UITableViewController {
             switch preset {
             case .applications: BackendComposition.registry.backend(.applications) != nil
             case .music: BackendComposition.registry.backend(.musicLibrary) != nil
-            case .inbox: local.offersPreset(preset) || BackendComposition.registry.backend(BackendComposition.sharedInboxID) != nil
             default: local.offersPreset(preset)
             }
         }
@@ -280,7 +279,7 @@ final class GeneralSettingsViewController: UITableViewController {
         case .mobile: return String(localized: "Mobile")
         case .pictures: return String(localized: "Pictures")
         case .music: return String(localized: "Music")
-        case .inbox: return String(localized: "Inbox")
+        case .inbox: return String(localized: "Fila Documents")
         case .trash: return String(localized: "Trash")
         }
     }

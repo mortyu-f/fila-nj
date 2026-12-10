@@ -1,6 +1,4 @@
 import FilaBackendKit
-import FilaBackendUI
-import FilaClient
 import FilaFileOps
 import FilaLog
 import Foundation
@@ -33,35 +31,6 @@ enum BackendComposition {
 
     /// What modules get from the app; also what the fallback backend gets.
     static let host = AppBackendHost()
-
-    static let sharedInboxID = BackendID("shared-inbox")
-
-    /// The group Inbox lives outside Documents in a sandboxed build.
-    /// Give it a file backend so it can be browsed and moved from the sidebar.
-    static func registerSharedInbox() {
-        let local = FileSession.shared.local
-        guard let inbox = local.environment.inboxDirectory,
-              local.servicePath(forAbsolute: inbox) == nil else { return }
-        let id = sharedInboxID
-        let backend = LocalFileBackend(
-            access: local.access,
-            rootPath: inbox,
-            displayName: String(localized: "Inbox"),
-            artworkName: "inbox",
-            storage: UserDefaultsStorage<LocalFilePreferences>(defaults: host.defaults, key: id.rawValue),
-            environment: .init(),
-            defaultFavorites: [],
-            identifier: id,
-        )
-        do {
-            try host.addBackend(backend) { location in
-                guard let path = try? ServicePath(location.item) else { return nil }
-                return FileServiceBrowserViewController(backend: backend, path: path)
-            }
-        } catch {
-            FilaLog.warning("Could not register the shared Inbox: \(error)")
-        }
-    }
 
     static func bootstrap() {
         FilaLog.start(.app)
@@ -108,17 +77,14 @@ final class AppBackendHost: BackendHost {
         FilaLog.info("backend removed: \(id)")
     }
 
-    /// Save to Fila's shared Inbox. Open In imports retain the system's
-    /// Documents/Inbox until the user chooses a destination. Without a
-    /// provisioned App Group, the app still exposes that local Inbox.
-    var inboxDirectory: String? {
-        if let group = SharedInbox.groupContainer(),
-           let inbox = try? SharedInbox.directory(in: group)
-        {
-            return inbox.path
+    /// The shared document root. The original host property name keeps
+    /// the backend module contract compatible.
+    lazy var inboxDirectory: String? = {
+        guard let group = SharedDocuments.groupContainer() else { return nil }
+        do { return try SharedDocuments.directory(in: group).path }
+        catch {
+            FilaLog.warning("Could not open shared Fila Documents: \(error)")
+            return nil
         }
-        let inbox = NSHomeDirectory() + "/Documents/Inbox"
-        try? FileManager.default.createDirectory(atPath: inbox, withIntermediateDirectories: true)
-        return inbox
-    }
+    }()
 }

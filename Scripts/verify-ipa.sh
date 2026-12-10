@@ -70,12 +70,11 @@ expect "App icon" \
     "$(plist_value CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName)" \
     "AppIcon"
 
-# Without these the sandboxed build has no way to reach a file at all: the app's
-# own container never appears in Files.app, and documents open as copies.
+# Keep opening external documents in place. The app's private Documents
+# directory is not exposed in Files; Fila itself browses the App Group.
 if [[ "$kind" == ipa ]]; then
-    for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
-        expect "$key" "$(plist_value "$key")" "true"
-    done
+    expect "LSSupportsOpeningDocumentsInPlace" "$(plist_value LSSupportsOpeningDocumentsInPlace)" "true"
+    [[ "$(plist_value UIFileSharingEnabled)" != true ]] || fail "private Documents is exposed in Files"
 fi
 
 executable="$(plist_value CFBundleExecutable)"

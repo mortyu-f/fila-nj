@@ -56,11 +56,19 @@ final class FileSession {
             // fallback with the failure on record; discovery already logged
             // why the module was refused.
             FilaLog.error("no local backend registered; file operations run in this process")
-            local = LocalFileBackend(
-                access: LocalFileService(),
-                storage: LocalPreferencesDefaults(),
-                environment: .init(inboxDirectory: BackendComposition.host.inboxDirectory),
-            )
+            let documents = BackendComposition.host.inboxDirectory
+            if LocalFileService.processReach == .container {
+                local = SandboxedLocalFileBackend(
+                    documents: documents.map { URL(fileURLWithPath: $0, isDirectory: true) },
+                    storage: UserDefaultsStorage<LocalFilePreferences>(key: "wiki.qaq.fila.local.container"),
+                )
+            } else {
+                local = LocalFileBackend(
+                    access: LocalFileService(),
+                    storage: LocalPreferencesDefaults(),
+                    environment: .init(inboxDirectory: documents),
+                )
+            }
         }
         link = local.access
         terminalAccess = registry.provider(PrivilegedFileAccess.self)

@@ -187,7 +187,10 @@ final class AppPreferences {
     }
 
     private static var defaultServerRoot: String {
-        (try? FileManager.default.url(
+        if let documents = BackendComposition.host.inboxDirectory { return documents }
+        let local = FileSession.shared.local
+        if local.rootPath != "/" { return local.rootPath }
+        return (try? FileManager.default.url(
             for: .documentDirectory,
             in: .userDomainMask,
             appropriateFor: nil,

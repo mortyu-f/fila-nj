@@ -4,7 +4,7 @@ import Foundation
 /// The local module: one local filesystem backend per launch.
 ///
 /// Which one depends on what this launch resolved, never on how it was
-/// built. A sandboxed process gets its Documents directory and an access
+/// built. A sandboxed process gets the shared Documents directory and an access
 /// object that cannot be anything but in-process, whichever modules are
 /// beside it: the daemon is out of a sandbox's reach, and a privileged link
 /// there would only wait out its grace period for nothing. Otherwise, with
@@ -21,7 +21,6 @@ public final class FilaLocalModule: NSObject, BackendModule {
     public func register(with registration: BackendRegistration) throws {
         registration.backends { resolver in
             let host = resolver.host
-            let environment = LocalFileBackend.Environment(inboxDirectory: host.inboxDirectory)
             let privileged = resolver.provider(PrivilegedFileAccess.self)
             if LocalFileService.processReach == .container {
                 // A privileged module beside a sandboxed process is a
@@ -36,9 +35,13 @@ public final class FilaLocalModule: NSObject, BackendModule {
                 let container = UserDefaultsStorage<LocalFilePreferences>(
                     defaults: host.defaults, key: "wiki.qaq.fila.local.container",
                 )
-                return [SandboxedLocalFileBackend(storage: container, environment: environment)]
+                return [SandboxedLocalFileBackend(
+                    documents: host.inboxDirectory.map { URL(fileURLWithPath: $0, isDirectory: true) },
+                    storage: container,
+                )]
             }
             // The full root keeps the keys the app always wrote.
+            let environment = LocalFileBackend.Environment(inboxDirectory: host.inboxDirectory)
             let fullRoot = LocalPreferencesDefaults(defaults: host.defaults)
             if let privileged {
                 return [LocalFileBackend(access: privileged, storage: fullRoot, environment: environment)]

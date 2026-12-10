@@ -28,7 +28,7 @@ struct SidebarPlace: Hashable {
             title = String(localized: "Root")
             icon = .artwork("drive-internal")
         case .home:
-            // The container's Documents in a sandboxed process, the user's
+            // Fila Documents in a sandboxed process, the user's
             // home on a device that can see it.
             if row.id == LocalFileBackend.placeID(.root) {
                 title = String(localized: "Fila Documents")
@@ -48,7 +48,7 @@ struct SidebarPlace: Hashable {
             title = String(localized: "Pictures")
             icon = .artwork("pictures")
         case .inbox:
-            title = String(localized: "Inbox")
+            title = String(localized: "Fila Documents")
             icon = .artwork("inbox")
         case .trash:
             title = String(localized: "Trash")
@@ -93,13 +93,6 @@ enum SidebarLocation {
                 return [catalog(.applications)].compactMap(\.self)
             case .music:
                 return [catalog(.musicLibrary)].compactMap(\.self)
-            case .inbox:
-                if let inbox = BackendComposition.registry.backend(BackendComposition.sharedInboxID) {
-                    return [.catalog(inbox.root)]
-                }
-                return [rows[LocalFileBackend.placeID(.inbox)]]
-                    .compactMap(\.self)
-                    .map { .directory(SidebarPlace($0, in: local)) }
             case .mobile:
                 // The bootstrap's own `mobile` rides this preset, directly
                 // under the system's, and the two are worded apart.
@@ -123,7 +116,7 @@ enum SidebarLocation {
         let local = FileSession.shared.local.id
         let authorized = Set(AuthorizedFolders.shared.roots.map(\.location.backend))
         return BackendComposition.registry.backends
-            .filter { $0 is any FileBackend && $0.root.kind == .filesystem && $0.id != local && $0.id != BackendComposition.sharedInboxID && !authorized.contains($0.id) }
+            .filter { $0 is any FileBackend && $0.root.kind == .filesystem && $0.id != local && !authorized.contains($0.id) }
             .map(\.root)
     }
 

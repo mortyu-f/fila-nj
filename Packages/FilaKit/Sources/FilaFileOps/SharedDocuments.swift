@@ -2,8 +2,8 @@ import Darwin
 import FilaProtocol
 import Foundation
 
-/// User-selected imports shared by the app and its Save to Fila action.
-public enum SharedInbox {
+/// The documents directory used by both Fila and its Save to Fila action.
+public enum SharedDocuments {
     public static func groupContainer(in bundle: Bundle = .main) -> URL? {
         guard let configured = bundle.object(forInfoDictionaryKey: "FilaAppGroupIdentifier") as? String,
               !configured.isEmpty else { return nil }
@@ -29,25 +29,25 @@ public enum SharedInbox {
 
     public static func directory(in group: URL) throws -> URL {
         let group = try FilaPath.resolve(group.path)
-        let inbox = URL(fileURLWithPath: group).appendingPathComponent("Inbox", isDirectory: true)
+        let documents = URL(fileURLWithPath: group).appendingPathComponent("Documents", isDirectory: true)
         let operations = FileOperations(bootstrapRoot: group)
         var status = stat()
-        if lstat(inbox.path, &status) != 0 {
+        if lstat(documents.path, &status) != 0 {
             guard errno == ENOENT else { throw FilaFailure(errno: errno) }
-            do { try operations.create(.directory, at: inbox.path, mode: 0o700) }
+            do { try operations.create(.directory, at: documents.path, mode: 0o700) }
             catch let error as FilaFailure where error.systemError == EEXIST {}
         }
-        guard lstat(inbox.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR else {
+        guard lstat(documents.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR else {
             throw FilaFailure(errno: EINVAL)
         }
-        return inbox
+        return documents
     }
 
     /// Exclusive atomic copies preserve existing names and never alter the source.
     @discardableResult
-    public static func save(_ source: URL, suggestedName: String?, in inbox: URL) throws -> URL {
+    public static func save(_ source: URL, suggestedName: String?, in documents: URL) throws -> URL {
         var status = stat()
-        guard lstat(inbox.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR else {
+        guard lstat(documents.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR else {
             throw FilaFailure(errno: EINVAL)
         }
         var name = (suggestedName ?? source.lastPathComponent) as NSString
@@ -59,11 +59,11 @@ public enum SharedInbox {
         if name.pathExtension.isEmpty, !source.pathExtension.isEmpty {
             name = ((name as String) + "." + source.pathExtension) as NSString
         }
-        let operations = FileOperations(bootstrapRoot: inbox.path)
+        let operations = FileOperations(bootstrapRoot: documents.path)
         for index in 0 ..< 1000 {
             let suffix = name.pathExtension.isEmpty ? "" : "." + name.pathExtension
             let candidate = index == 0 ? name as String : "\(name.deletingPathExtension) (\(index))\(suffix)"
-            let destination = inbox.appendingPathComponent(candidate)
+            let destination = documents.appendingPathComponent(candidate)
             if lstat(destination.path, &status) == 0 {
                 continue
             }
