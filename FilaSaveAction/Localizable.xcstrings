@@ -61,22 +61,6 @@
         }
       }
     },
-    "Fila’s shared Inbox is unavailable. The app and its sharing extension need the same App Group.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fila 的共享收件箱不可用。Fila 与分享扩展需要使用同一个 App Group。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fila 的共享收件匣無法使用。Fila 與分享延伸功能需要使用同一個 App Group。"
-          }
-        }
-      }
-    },
     "Done" : {
       "localizations" : {
         "en" : {
