@@ -25,6 +25,7 @@ let package = Package(
         .library(name: "FilaTerminal", targets: ["FilaTerminal"]),
         .library(name: "FilaRemote", targets: ["FilaRemote"]),
         .library(name: "FilaBackendKit", targets: ["FilaBackendKit"]),
+        .library(name: "FilaSaveSupport", type: .static, targets: ["FilaSaveSupport"]),
         .library(name: "FilaBackendUI", targets: ["FilaBackendUI"]),
         .library(name: "CFilaMusicLibrary", type: .static, targets: ["CFilaMusicLibrary"]),
     ],
@@ -56,6 +57,13 @@ let package = Package(
         .package(path: "../SMBClient"),
     ],
     targets: [
+        // The action extension is a separate process. It links just the
+        // extension-safe file operations and the two client protocols.
+        .target(
+            name: "FilaSaveSupport",
+            dependencies: ["FilaBackendKit", "FilaFileOps", "FilaSMB", "FilaWebDAV"],
+            swiftSettings: [.swiftLanguageMode(.v5)],
+        ),
         // The wire vocabulary and the destruction guard. Compiled into both
         // sides, so it must stay free of anything platform-specific beyond XPC.
         .target(name: "FilaProtocol", dependencies: ["CFilaXPC"], swiftSettings: [.swiftLanguageMode(.v5)]),

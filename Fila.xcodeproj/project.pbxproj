@@ -24,7 +24,7 @@
 		FA200000000000000000002C /* FilaTerminal in Frameworks */ = {isa = PBXBuildFile; productRef = FA200000000000000000001C /* FilaTerminal */; };
 		FA200000000000000000002D /* FilaRemote in Frameworks */ = {isa = PBXBuildFile; productRef = FA200000000000000000001D /* FilaRemote */; };
 		FA800000000000000000000B /* FilaSaveAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FA8000000000000000000001 /* FilaSaveAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		FA800000000000000000000E /* FilaFileOps in Frameworks */ = {isa = PBXBuildFile; productRef = FA800000000000000000000D /* FilaFileOps */; };
+		FA800000000000000000000E /* FilaSaveSupport in Frameworks */ = {isa = PBXBuildFile; productRef = FA800000000000000000000D /* FilaSaveSupport */; };
 		FA5000000000000000000003 /* SPIndicator in Frameworks */ = {isa = PBXBuildFile; productRef = FA5000000000000000000002 /* SPIndicator */; };
 		FA7000000000000000000051 /* FilaProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = FA7000000000000000000041 /* FilaProtocol */; };
 		FA7000000000000000000052 /* FilaFileOps in Frameworks */ = {isa = PBXBuildFile; productRef = FA7000000000000000000042 /* FilaFileOps */; };
@@ -405,7 +405,7 @@
 		FA8000000000000000000004 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
-				FA800000000000000000000E /* FilaFileOps in Frameworks */,
+				FA800000000000000000000E /* FilaSaveSupport in Frameworks */,
 				FA8000000000000000000012 /* SnapKit in Frameworks */,
 				FA8000000000000000000013 /* Then in Frameworks */,
 			);
@@ -613,7 +613,7 @@
 			);
 			name = FilaSaveAction;
 			packageProductDependencies = (
-				FA800000000000000000000D /* FilaFileOps */,
+				FA800000000000000000000D /* FilaSaveSupport */,
 				FA8000000000000000000014 /* SnapKit */,
 				FA8000000000000000000015 /* Then */,
 			);
@@ -2231,10 +2231,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = FilaRemote;
 		};
-		FA800000000000000000000D /* FilaFileOps */ = {
+		FA800000000000000000000D /* FilaSaveSupport */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = FA2000000000000000000001 /* XCLocalSwiftPackageReference "Packages/FilaKit" */;
-			productName = FilaFileOps;
+			productName = FilaSaveSupport;
 		};
 		FA5000000000000000000002 /* SPIndicator */ = {
 			isa = XCSwiftPackageProductDependency;

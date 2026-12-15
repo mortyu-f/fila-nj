@@ -10,7 +10,7 @@ import Foundation
 /// profile's, so a renamed server or a changed password keeps its bookmarks
 /// and a profile pointed at another address does not — see `WebDAVProfile`.
 @MainActor
-public final class WebDAVBackend: FileBackend {
+public final class WebDAVBackend: SaveActionRemoteBackend {
     /// The bundle the module's strings live in — the framework's when this
     /// is compiled into one, the package's otherwise.
     public nonisolated static var bundle: Bundle {
@@ -72,6 +72,10 @@ public final class WebDAVBackend: FileBackend {
     /// The I/O session, built on first ask with the password as stored now.
     /// A missing password is not an error here: a server without accounts
     /// has none, and one that wants one says so with its first answer.
+    public func saveActionProfile() throws -> SaveActionDestinations.RemoteProfile {
+        try .init(kind: .webdav, profile: JSONEncoder().encode(profile), credentialKey: profile.username == nil ? nil : profile.credentialKey)
+    }
+
     public func fileService() async throws -> any FileService {
         if isRetired {
             throw WebDAVError.removed

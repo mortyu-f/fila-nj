@@ -10,7 +10,7 @@ import Foundation
 /// profile's, so a renamed share or a changed password keeps its bookmarks
 /// and a share pointed at another server does not — see `SMBProfile`.
 @MainActor
-public final class SMBBackend: FileBackend {
+public final class SMBBackend: SaveActionRemoteBackend {
     /// The bundle the module's strings live in — the framework's when this
     /// is compiled into one, the package's otherwise.
     public nonisolated static var bundle: Bundle {
@@ -65,6 +65,10 @@ public final class SMBBackend: FileBackend {
     /// The share's own name, for rows and titles that want it.
     public var shareName: String {
         profile.share
+    }
+
+    public func saveActionProfile() throws -> SaveActionDestinations.RemoteProfile {
+        try .init(kind: .smb, profile: JSONEncoder().encode(profile), credentialKey: profile.isGuest ? nil : profile.credentialKey)
     }
 
     // MARK: - Service

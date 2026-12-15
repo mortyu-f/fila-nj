@@ -4,12 +4,15 @@ import Foundation
 
 /// The documents directory used by both Fila and its Save to Fila action.
 public enum SharedDocuments {
-    public static func groupContainer(in bundle: Bundle = .main) -> URL? {
+    public static func groupIdentifier(in bundle: Bundle = .main) -> String? {
         guard let configured = bundle.object(forInfoDictionaryKey: "FilaAppGroupIdentifier") as? String,
               !configured.isEmpty else { return nil }
         return appGroupIdentifiers(configured: configured, bundleIdentifier: bundle.bundleIdentifier)
-            .lazy.compactMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
-            .first
+            .first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil }
+    }
+
+    public static func groupContainer(in bundle: Bundle = .main) -> URL? {
+        groupIdentifier(in: bundle).flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
     }
 
     /// SideStore appends its team ID to the original app ID, then puts an
@@ -50,20 +53,11 @@ public enum SharedDocuments {
         guard lstat(documents.path, &status) == 0, status.st_mode & S_IFMT == S_IFDIR else {
             throw FilaFailure(errno: EINVAL)
         }
-        var name = (suggestedName ?? source.lastPathComponent) as NSString
-        guard name.lastPathComponent == name as String, name.length > 0,
-              name as String != ".", name as String != "..", !(name as String).utf8.contains(0)
-        else {
-            throw FilaFailure(errno: EINVAL)
-        }
-        if name.pathExtension.isEmpty, !source.pathExtension.isEmpty {
-            name = ((name as String) + "." + source.pathExtension) as NSString
-        }
-        let operations = FileOperations(bootstrapRoot: documents.path)
+        let name = try filename(for: source, suggestedName: suggestedName)
+        let operations = FileOperations(bootstrapRoot: documents.path, writableRoot: documents.path)
         for index in 0 ..< 1000 {
-            let suffix = name.pathExtension.isEmpty ? "" : "." + name.pathExtension
-            let candidate = index == 0 ? name as String : "\(name.deletingPathExtension) (\(index))\(suffix)"
-            let destination = documents.appendingPathComponent(candidate)
+            let candidate = availableName(name, index: index)
+            let destination = URL(fileURLWithPath: FilaPath.join(documents.path, candidate))
             if lstat(destination.path, &status) == 0 {
                 continue
             }
@@ -74,5 +68,25 @@ public enum SharedDocuments {
             } catch let error as FilaFailure where error.systemError == EEXIST { continue }
         }
         throw FilaFailure(errno: EEXIST)
+    }
+
+    public static func filename(for source: URL, suggestedName: String?) throws -> String {
+        var name = (suggestedName ?? source.lastPathComponent) as NSString
+        guard name.lastPathComponent == name as String, name.length > 0,
+              name as String != ".", name as String != "..", !(name as String).utf8.contains(0)
+        else {
+            throw FilaFailure(errno: EINVAL)
+        }
+        if name.pathExtension.isEmpty, !source.pathExtension.isEmpty {
+            name = ((name as String) + "." + source.pathExtension) as NSString
+        }
+        return name as String
+    }
+
+    public static func availableName(_ filename: String, index: Int) -> String {
+        guard index != 0 else { return filename }
+        let name = filename as NSString
+        let suffix = name.pathExtension.isEmpty ? "" : "." + name.pathExtension
+        return "\(name.deletingPathExtension) (\(index))\(suffix)"
     }
 }

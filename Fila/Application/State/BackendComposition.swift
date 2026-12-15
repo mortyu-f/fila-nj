@@ -75,6 +75,7 @@ final class AppBackendHost: BackendHost {
     func removeBackend(_ id: BackendID) {
         FileSharingServer.shared.stopSharing(backend: id)
         BackendComposition.registry.remove(id)
+        SaveActionCatalog.shared.publish()
         FilaLog.info("backend removed: \(id)")
     }
 

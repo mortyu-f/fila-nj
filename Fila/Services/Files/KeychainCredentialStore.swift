@@ -1,4 +1,5 @@
 import FilaBackendKit
+import FilaFileOps
 import FilaLog
 import Foundation
 import Security
@@ -35,6 +36,25 @@ final class KeychainCredentialStore: CredentialStore, @unchecked Sendable {
     }
 
     func setSecret(_ secret: String?, for key: String) throws {
+        try setPrivateSecret(secret, for: key)
+        if key.hasPrefix("wiki.qaq.fila.smb.") || key.hasPrefix("wiki.qaq.fila.webdav.") {
+            Self.updateSaveActionSecret(secret, for: key)
+        }
+    }
+
+    @discardableResult
+    static func updateSaveActionSecret(_ secret: String?, for key: String) -> Bool {
+        guard let group = SharedDocuments.groupIdentifier() else { return false }
+        do {
+            try SaveActionKeychain(group: group).setSecret(secret, for: key)
+            return true
+        } catch {
+            FilaLog.warning("Could not synchronize a Save to Fila credential: \(error)")
+            return false
+        }
+    }
+
+    private func setPrivateSecret(_ secret: String?, for key: String) throws {
         let query = base(for: key)
         guard let secret else {
             let status = SecItemDelete(query as CFDictionary)

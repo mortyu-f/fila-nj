@@ -28,6 +28,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // here; assigned before any scene can make one.
         BackendScreens.shell = AppBackendShell()
         AuthorizedFolders.shared.restore()
+        SaveActionCatalog.shared.start()
         let info = Bundle.main.infoDictionary
         FilaLog.info(
             "Fila \(info?["CFBundleShortVersionString"] as? String ?? "?")"
@@ -69,6 +70,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     /// No directory polling while nothing is on screen; coming back hints
     /// every open browser once, because anything may have happened.
     func applicationDidEnterBackground(_: UIApplication) {
+        SaveActionCatalog.shared.publish()
         for backend in BackendComposition.fileBackends {
             backend.setObservationPaused(true)
         }

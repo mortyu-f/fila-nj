@@ -37,6 +37,11 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
         grants.compactMap { folders[$0.backendID]?.root }
     }
 
+    func saveActionRoot(_ id: BackendID, path: ServicePath = .root) -> SaveActionDestinations.Location? {
+        guard let folder = folders[id], let grant = grants.first(where: { $0.backendID == id }) else { return nil }
+        return .authorized(bookmark: grant.bookmark, rootPath: folder.rootPath, path: path)
+    }
+
     func restore() {
         guard let data = defaults.data(forKey: storageKey) else { return }
         do {
@@ -148,10 +153,15 @@ final class AuthorizedFolders: NSObject, UIDocumentPickerDelegate {
     private func register(_ grant: inout Grant, at url: URL) throws {
         let access = try LocalFileService(securityScopedFolder: url)
         let values = try? url.resourceValues(forKeys: [.localizedNameKey, .nameKey])
-        let suppliedName = [values?.localizedName, values?.name, url.lastPathComponent]
+        let leaf = url.lastPathComponent
+        // Some Files providers expose an item's root on disk as Documents,
+        // with its actual name available only in the provider's metadata.
+        let providerName = [values?.localizedName, values?.name]
             .compactMap { $0 }
             .first { !$0.isEmpty && $0.caseInsensitiveCompare("Documents") != .orderedSame }
-        let name = suppliedName ?? grant.displayName ?? values?.localizedName ?? url.lastPathComponent
+        let name = leaf.caseInsensitiveCompare("Documents") == .orderedSame
+            ? (providerName ?? grant.displayName ?? leaf)
+            : (leaf.isEmpty || leaf == "/" ? (providerName ?? grant.displayName ?? url.path) : leaf)
         grant.displayName = name
         let backend = LocalFileBackend(
             access: access,
