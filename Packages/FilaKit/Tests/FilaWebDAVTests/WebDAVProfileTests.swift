@@ -1,5 +1,5 @@
 import FilaBackendKit
-@testable import FilaWebDAV
+@testable import FilaWebDAVClient
 import Foundation
 import Testing
 

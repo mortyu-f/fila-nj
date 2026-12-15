@@ -1,7 +1,7 @@
 import Darwin
 import FilaBackendKit
 @testable import FilaClient
-@testable import FilaSMB
+@testable import FilaSMBClient
 import Foundation
 import Testing
 

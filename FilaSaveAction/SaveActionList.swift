@@ -41,7 +41,8 @@ final class SaveActionList: UITableViewController {
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let row = sections[indexPath.section].rows[indexPath.row]
-        let cell = tableView.dequeueReusableCell(withIdentifier: "folder") ?? UITableViewCell(reuseIdentifier: "folder")
+        let cell = tableView.dequeueReusableCell(withIdentifier: "folder")
+            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "folder")
         var content = UIListContentConfiguration.subtitleCell()
         content.text = row.title
         content.textProperties.numberOfLines = 0

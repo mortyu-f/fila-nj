@@ -61,7 +61,7 @@ let package = Package(
         // extension-safe file operations and the two client protocols.
         .target(
             name: "FilaSaveSupport",
-            dependencies: ["FilaBackendKit", "FilaFileOps", "FilaSMB", "FilaWebDAV"],
+            dependencies: ["FilaBackendKit", "FilaFileOps", "FilaSMBClient", "FilaWebDAVClient"],
             swiftSettings: [.swiftLanguageMode(.v5)],
         ),
         // The wire vocabulary and the destruction guard. Compiled into both
@@ -177,16 +177,17 @@ let package = Package(
         // that serialises every request and retires itself on a timeout,
         // the paged listing and the bounded read into a descriptor. Like
         // FilaApplications, **not a product**: `FilaSMB.framework` compiles
-        // this directory itself and is embedded by both compositions; the
-        // target here is for `swift test`, which can run it against a real
-        // server named by `FILA_SMB_SERVER`.
+        // this directory itself and is embedded by both compositions. The
+        // package target has a distinct module name for the action extension
+        // and host tests, so Xcode cannot pick the framework there.
         .target(
-            name: "FilaSMB",
+            name: "FilaSMBClient",
             dependencies: [
                 "FilaBackendKit",
                 "FilaLog",
                 .product(name: "SMBClient", package: "SMBClient"),
             ],
+            path: "Sources/FilaSMB",
             swiftSettings: [.swiftLanguageMode(.v5)],
         ),
         // FilaClient as well: the live suite carries files between a local
@@ -194,7 +195,7 @@ let package = Package(
         .testTarget(
             name: "FilaSMBTests",
             dependencies: [
-                "FilaSMB", "FilaBackendKit", "FilaClient",
+                "FilaSMBClient", "FilaBackendKit", "FilaClient",
                 // The hardening tests drive the vendored client directly.
                 .product(name: "SMBClient", package: "SMBClient"),
             ],
@@ -207,8 +208,9 @@ let package = Package(
         // **not a product**: `FilaWebDAV.framework` compiles this directory
         // itself and is embedded by both compositions.
         .target(
-            name: "FilaWebDAV",
+            name: "FilaWebDAVClient",
             dependencies: ["FilaBackendKit", "FilaLog"],
+            path: "Sources/FilaWebDAV",
             swiftSettings: [.swiftLanguageMode(.v5)],
         ),
         // FilaRemote and FilaFileOps as well: the suite runs Fila's own
@@ -217,7 +219,7 @@ let package = Package(
         .testTarget(
             name: "FilaWebDAVTests",
             dependencies: [
-                "FilaWebDAV", "FilaBackendKit", "FilaClient", "FilaRemote",
+                "FilaWebDAVClient", "FilaBackendKit", "FilaClient", "FilaRemote",
                 "FilaFileOps", "FilaProtocol", "CRemoveFile",
             ],
             swiftSettings: [.swiftLanguageMode(.v5)],

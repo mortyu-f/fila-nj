@@ -1,6 +1,6 @@
 import FilaBackendKit
-import FilaSMB
-import FilaWebDAV
+import FilaSMBClient
+import FilaWebDAVClient
 import Foundation
 
 public enum SaveActionRemoteService {

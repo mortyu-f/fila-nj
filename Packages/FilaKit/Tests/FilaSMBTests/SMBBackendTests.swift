@@ -1,5 +1,5 @@
 import FilaBackendKit
-@testable import FilaSMB
+@testable import FilaSMBClient
 import Foundation
 import Testing
 

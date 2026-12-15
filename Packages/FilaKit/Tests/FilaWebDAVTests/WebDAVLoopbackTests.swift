@@ -2,7 +2,7 @@ import Darwin
 import FilaBackendKit
 @testable import FilaClient
 import FilaRemote
-@testable import FilaWebDAV
+@testable import FilaWebDAVClient
 import Foundation
 import Testing
 
