@@ -178,18 +178,31 @@ final class AppPreferences {
     /// that starts at `/` is one they did not. Anything else is their choice.
     /// Stored as typed; `FileSharingServer` canonicalises it through the
     /// daemon at start, because the server compares canonical paths.
-    var serverRoot: String {
+    var serverFolder: SharingFolder {
         get {
+            if let data = defaults.data(forKey: "serverBackendFolder") {
+                // A bad bookmark must never turn into a different network share.
+                return (try? JSONDecoder().decode(FileLocation.self, from: data)).map(SharingFolder.backend) ?? .unavailable
+            }
             let stored = defaults.string(forKey: "serverRoot") ?? ""
-            return stored.isEmpty ? Self.defaultServerRoot : stored
+            return .local(stored.isEmpty ? Self.defaultServerRoot : stored)
         }
-        set { defaults.set(newValue, forKey: "serverRoot") }
+        set {
+            switch newValue {
+            case let .local(path):
+                defaults.set(path, forKey: "serverRoot")
+                defaults.removeObject(forKey: "serverBackendFolder")
+            case let .backend(location):
+                guard let data = try? JSONEncoder().encode(location) else { return }
+                defaults.set(data, forKey: "serverBackendFolder")
+            case .unavailable:
+                break
+            }
+        }
     }
 
-    private static var defaultServerRoot: String {
-        if let documents = BackendComposition.host.inboxDirectory { return documents }
-        let local = FileSession.shared.local
-        if local.rootPath != "/" { return local.rootPath }
+    static var defaultServerRoot: String {
+        if let documents = SidebarLocation.documentsPath { return documents }
         return (try? FileManager.default.url(
             for: .documentDirectory,
             in: .userDomainMask,

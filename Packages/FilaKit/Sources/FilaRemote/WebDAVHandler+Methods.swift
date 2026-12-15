@@ -15,7 +15,7 @@ extension WebDAVHandler {
 
     func options(on http: HTTPConnection) async throws -> Int {
         try await respond(http, 200, headers: [
-            ("Allow", Self.allowedMethods),
+            ("Allow", allowedMethods),
             ("Accept-Ranges", "bytes"),
             // Without this macOS mounts the volume read-only and offers no
             // explanation for it anywhere the user can see.
@@ -128,7 +128,7 @@ extension WebDAVHandler {
             return 412
         }
         if let existing, existing.node.isNavigable {
-            try await respond(http, 405, headers: [("Allow", Self.allowedMethods)])
+            try await respond(http, 405, headers: [("Allow", allowedMethods)])
             return 405
         }
         guard request.isChunked || request.contentLength != nil else {
@@ -237,7 +237,7 @@ extension WebDAVHandler {
         do {
             try await service.create(.directory, at: path)
         } catch let failure as FilaFailure where failure.systemError == EEXIST {
-            try await respond(http, 405, headers: [("Allow", Self.allowedMethods)])
+            try await respond(http, 405, headers: [("Allow", allowedMethods)])
             return 405
         }
         try await respond(http, 201)

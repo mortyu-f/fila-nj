@@ -73,6 +73,9 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
     /// The folder title remains stable when selection changes. The trash is
     /// named for what it is, not for its dot-directory.
     private var folderTitle: String {
+        if SidebarLocation.isDocuments(directory) {
+            return String(localized: "Fila Documents")
+        }
         if directory == "/" {
             return String(localized: "Root")
         }

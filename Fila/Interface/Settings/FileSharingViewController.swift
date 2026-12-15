@@ -207,7 +207,10 @@ final class FileSharingViewController: UIViewController {
             cell.accessories = [credentialAccessory]
         case .sharedFolder:
             content.text = String(localized: "Shared Folder")
-            content.secondaryText = AppPreferences.shared.serverRoot
+            let folder = AppPreferences.shared.serverFolder
+            content.secondaryText = folder.isReadOnly
+                ? folder.displayName + " · " + String(localized: "Read Only")
+                : folder.displayName
             content.secondaryTextProperties.lineBreakMode = .byTruncatingMiddle
             cell.accessories = [credentialAccessory]
         case .keepsRunning:
@@ -291,10 +294,10 @@ final class FileSharingViewController: UIViewController {
     /// default is one tap away and anything else is a walk from there.
     private func chooseSharedFolder() {
         let picker = SaveDestinationViewController(
+            folder: AppPreferences.shared.serverFolder,
             message: String(localized: "Devices on the network see only what is inside this folder."),
-            link: FileSession.shared.link,
-        ) { [weak self] url in
-            AppPreferences.shared.serverRoot = url.path
+        ) { [weak self] folder in
+            AppPreferences.shared.serverFolder = folder
             self?.apply()
         }
         presentAsSheet(UINavigationController(rootViewController: picker))

@@ -1,8 +1,36 @@
+import FilaBackendKit
+import FilaClient
 import FilaLog
 import FilaProtocol
 import FilaRemote
 import Foundation
 import UIKit
+
+enum SharingFolder: Equatable {
+    case local(String)
+    case backend(FileLocation)
+    case unavailable
+
+    @MainActor var displayName: String {
+        switch self {
+        case let .local(path):
+            if SidebarLocation.isDocuments(path) { return String(localized: "Fila Documents") }
+            if path == "/" { return String(localized: "Root") }
+            return FilePresentation.visibleName((path as NSString).lastPathComponent)
+        case let .backend(location):
+            let backend = BackendComposition.registry.backend(location.backend)
+            return location.path.name.map(FilePresentation.visibleName)
+                ?? backend?.root.displayName ?? String(localized: "Unable to Read Folder")
+        case .unavailable:
+            return String(localized: "Unable to Read Folder")
+        }
+    }
+
+    var isReadOnly: Bool {
+        guard case let .backend(location) = self else { return false }
+        return !AuthorizedFolders.owns(location.backend)
+    }
+}
 
 extension Notification.Name {
     /// The server started, stopped, or logged a line. `FileSharingViewController`
@@ -81,6 +109,7 @@ final class FileSharingServer {
     /// switch turned off, or the app leaving the screen — moves this on and
     /// the start that finally hears back finds it is no longer wanted.
     private var startGeneration: UInt64 = 0
+    private var sharedBackend: BackendID?
 
     func start() {
         let preferences = AppPreferences.shared
@@ -88,34 +117,60 @@ final class FileSharingServer {
         resolvingRoot = true
         startGeneration &+= 1
         let generation = startGeneration
+        let folder = preferences.serverFolder
+        if case let .backend(location) = folder {
+            sharedBackend = location.backend
+        } else {
+            sharedBackend = nil
+        }
         refresh()
         Task {
-            // The server compares canonical paths, and only the daemon can
-            // resolve a folder `mobile` has no search permission into — every
-            // link in it followed, the last one too: a folder chosen as
-            // `/var/jb` is a link into `/private/preboot`, and it is the folder
-            // it points at that is shared. A folder that has gone is a start
-            // failure, not a share of nothing.
-            let service = WebDAVFileService()
-            var root: FileDetails?
-            if let resolved = await service.resolvedPath(of: preferences.serverRoot) {
-                root = try? await service.details(of: resolved)
-            }
+            let share = try? await resolve(folder)
             guard generation == startGeneration else { return }
             resolvingRoot = false
-            guard let root, root.node.kind == .directory else {
-                FilaLog.warning("sharing not started: \(preferences.serverRoot) is not a directory")
+            guard let share else {
+                sharedBackend = nil
+                FilaLog.warning("sharing not started: selected folder unavailable")
                 startFailure = String(
                     localized: "The shared folder is unavailable. Choose another folder and start sharing again.",
                 )
                 refresh()
                 return
             }
-            start(root: root.path)
+            start(root: share.root, service: share.service)
         }
     }
 
-    private func start(root: String) {
+    private func resolve(_ folder: SharingFolder) async throws -> (root: String, service: any RemoteFileService)? {
+        let path: String
+        let service: WebDAVFileService
+        switch folder {
+        case let .local(localPath):
+            path = localPath
+            service = WebDAVFileService()
+        case let .backend(location):
+            guard let backend = BackendComposition.registry.backend(location.backend) as? any FileBackend else { return nil }
+            if AuthorizedFolders.owns(location.backend) {
+                guard let local = backend as? LocalFileBackend,
+                      let scoped = local.access as? LocalFileService else { return nil }
+                path = local.absolutePath(location.path)
+                service = WebDAVFileService(scoped: scoped)
+            } else {
+                let fileService = try await backend.fileService()
+                guard try await fileService.details(location.path).kind == .directory else { return nil }
+                return ("/", RemoteFavoriteShare(service: fileService, root: location.path))
+            }
+        case .unavailable:
+            return nil
+        }
+        // Each local adapter resolves through its own file layer. In particular
+        // a granted folder never goes through the privileged daemon.
+        guard let resolved = await service.resolvedPath(of: path),
+              try await service.details(of: resolved).node.kind == .directory else { return nil }
+        return (resolved, service)
+    }
+
+    private func start(root: String, service: any RemoteFileService) {
         let preferences = AppPreferences.shared
         do {
             try server.start(.init(
@@ -135,7 +190,7 @@ final class FileSharingServer {
                         FilePresentation.image(kind: isDirectory ? .directory : .regular, name: name)?.pngData()
                     }
                 },
-            ))
+            ), service: service)
         } catch {
             // The listener's own failures already log themselves; this is the
             // pair the server refuses before there is one — no password, or a
@@ -151,9 +206,14 @@ final class FileSharingServer {
         // listener up once the daemon answers.
         startGeneration &+= 1
         resolvingRoot = false
+        sharedBackend = nil
         server.stop()
         endBackgroundTask()
         refresh()
+    }
+
+    func stopSharing(backend: BackendID) {
+        if sharedBackend == backend, isStarting || isRunning { stop() }
     }
 
     func clearLog() {

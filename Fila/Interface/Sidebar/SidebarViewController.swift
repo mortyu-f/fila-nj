@@ -364,15 +364,7 @@ final class SidebarViewController: UIViewController {
         guard !isApplyingSnapshot else { return }
         isApplyingSnapshot = true
         updateBarButtons()
-        let model = BackendComposition.sidebar
-        var seen = Set<FileLocation>()
-        let favorites = model.order.flatMap { id in
-            model.contribution(of: id).favorites.compactMap { row -> Item? in
-                guard let path = row.path else { return nil }
-                let location = FileLocation(backend: id, path: path)
-                return seen.insert(location).inserted ? .favorite(location) : nil
-            }
-        }
+        let favorites = SidebarLocation.favorites.map(Item.favorite)
         let sections: [(Section, [Item])] = [
             (.places, presets),
             (.authorizedFolders, AuthorizedFolders.shared.roots.map { .connection($0.location.backend) }),

@@ -1,4 +1,6 @@
 import AlertController
+import Darwin
+import FilaBackendKit
 import FilaBackendUI
 import FilaClient
 import FilaProtocol
@@ -18,6 +20,7 @@ final class SaveDestinationViewController: UIViewController {
         let picksFiles: Bool
         let fileTypes: Set<String>?
         let confirm: (URL) -> Void
+        var shareFolder: ((SharingFolder) -> Void)?
 
         init(
             folderName: String?,
@@ -42,6 +45,7 @@ final class SaveDestinationViewController: UIViewController {
     private let directory: URL
     private let link: any LocalFileAccess
     private let selection: Selection
+    private let shareBackend: BackendID?
     private let pathBar = PathBarView()
     private let list = UICollectionView(
         frame: .zero,
@@ -83,7 +87,7 @@ final class SaveDestinationViewController: UIViewController {
             target: self,
             action: #selector(commit),
         )
-        item.accessibilityLabel = selection.picksFiles
+        item.accessibilityLabel = selection.picksFiles || selection.shareFolder != nil
             ? String(localized: "Choose This Folder")
             : String(localized: "Save Here")
         return item
@@ -120,12 +124,37 @@ final class SaveDestinationViewController: UIViewController {
         )
     }
 
-    private init(directory: URL, link: any LocalFileAccess, selection: Selection, isRoot: Bool = false) {
+    convenience init(folder: SharingFolder, message: String, confirm: @escaping (SharingFolder) -> Void) {
+        let selection = Selection(folderName: nil, fileName: nil, message: message, picksFiles: false) { _ in }
+        selection.shareFolder = confirm
+        self.init(folder: folder, link: FileSession.shared.link, selection: selection)
+    }
+
+    private convenience init(folder: SharingFolder, link: any LocalFileAccess, selection: Selection) {
+        switch folder {
+        case let .backend(location):
+            self.init(
+                directory: URL(fileURLWithPath: "/" + location.path.description, isDirectory: true),
+                link: link, selection: selection, isRoot: true, shareBackend: location.backend,
+            )
+        case let .local(path):
+            self.init(directory: URL(fileURLWithPath: path, isDirectory: true), link: link, selection: selection, isRoot: true)
+        case .unavailable:
+            self.init(
+                directory: URL(fileURLWithPath: AppPreferences.defaultServerRoot, isDirectory: true),
+                link: link, selection: selection, isRoot: true,
+            )
+        }
+    }
+
+    private init(directory: URL, link: any LocalFileAccess, selection: Selection, isRoot: Bool = false, shareBackend: BackendID? = nil) {
         self.directory = directory
         self.link = link
         self.selection = selection
+        self.shareBackend = shareBackend
         super.init(nibName: nil, bundle: nil)
-        title = selection.fileTypes != nil ? String(localized: "Choose Audio File")
+        title = selection.shareFolder != nil ? sharingFolder.displayName
+            : selection.fileTypes != nil ? String(localized: "Choose Audio File")
             : selection.picksFiles ? String(localized: "Choose Link Target") : String(localized: "Save To")
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.backButtonDisplayMode = .minimal
@@ -152,7 +181,7 @@ final class SaveDestinationViewController: UIViewController {
         list.refreshControl?.addTarget(self, action: #selector(filesChanged), for: .valueChanged)
         list.alwaysBounceVertical = true
         view.backgroundColor = .systemBackground
-        pathBar.setCrumbs(PathBarView.localCrumbs(for: directory.path))
+        pathBar.setCrumbs(crumbs)
         pathBar.onSelect = { [weak self] crumb in
             self?.showAncestor(URL(fileURLWithPath: crumb.target, isDirectory: true))
         }
@@ -203,7 +232,7 @@ final class SaveDestinationViewController: UIViewController {
             }
             if let message = selection.message {
                 let note = UILabel().then {
-                    $0.text = message
+                    $0.text = sharingFolder.isReadOnly ? String(localized: "Read Only") + "\n" + message : message
                     $0.font = .preferredFont(forTextStyle: .footnote)
                     $0.adjustsFontForContentSizeCategory = true
                     $0.textColor = .secondaryLabel
@@ -246,7 +275,7 @@ final class SaveDestinationViewController: UIViewController {
     }
 
     private func rememberDirectory() {
-        guard availability == .ready, viewIfLoaded?.window != nil,
+        guard selection.shareFolder == nil, availability == .ready, viewIfLoaded?.window != nil,
               navigationController?.topViewController === self else { return }
         FileSession.shared.setLastDirectory(directory.path)
     }
@@ -254,7 +283,7 @@ final class SaveDestinationViewController: UIViewController {
     private func refreshActions() {
         // Nothing enters the trash but a delete: an item saved or moved there
         // would have no origin to be put back to. A link may still point there.
-        let inTrash = FileActions.isTrashDestination(directory.path)
+        let inTrash = shareBackend == nil && FileActions.isTrashDestination(directory.path)
         confirmItem.isEnabled = availability == .ready && !(inTrash && !selection.picksFiles)
             && (selection.name.map(Self.isValidName) ?? true)
         cancelItem.isEnabled = availability != .creatingFolder
@@ -263,8 +292,7 @@ final class SaveDestinationViewController: UIViewController {
             UIMenu(
                 title: String(localized: "Go"),
                 image: UIImage(systemName: "arrow.right.circle"),
-                // Folders only: a picker cannot choose a catalogue or a share.
-                children: FilaMenu.destinations(
+                children: selection.shareFolder != nil ? sharingDestinations() : FilaMenu.destinations(
                     goToPath: { [weak self] in self?.promptGoToPath() },
                     open: { [weak self] path in self?.showAncestor(URL(fileURLWithPath: path, isDirectory: true)) },
                     openLocation: nil,
@@ -273,7 +301,7 @@ final class SaveDestinationViewController: UIViewController {
             UIAction(
                 title: String(localized: "New Folder"),
                 image: UIImage(systemName: "folder.badge.plus"),
-                attributes: availability == .ready && !inTrash ? [] : .disabled,
+                attributes: availability == .ready && !inTrash && shareBackend == nil ? [] : .disabled,
             ) { [weak self] _ in
                 self?.promptNewFolder()
             },
@@ -301,6 +329,7 @@ final class SaveDestinationViewController: UIViewController {
         }
         refreshActions()
         let link = link
+        let sharedFolder = sharingFolder
         let path = directory.path
         work = Task { [weak self] in
             var cursor: UInt64 = 0
@@ -314,22 +343,38 @@ final class SaveDestinationViewController: UIViewController {
             }
             do {
                 var received: [FileNode] = []
-                repeat {
-                    let page = try await link.list(directory: path, cursor: cursor)
-                    cursor = page.cursor
-                    guard !Task.isCancelled, let self else { return }
-                    let picksFiles = selection.picksFiles
-                    received.append(contentsOf: page.entries.filter { node in
-                        if node.isNavigable {
-                            return true
+                guard sharedFolder != .unavailable else { throw FilaFailure(code: .invalidRequest) }
+                if case let .backend(location) = sharedFolder {
+                    guard let backend = BackendComposition.registry.backend(location.backend) as? any FileBackend else {
+                        throw FilaFailure(code: .notFound)
+                    }
+                    let service = try await backend.fileService()
+                    for try await batch in try await service.list(location.path) {
+                        try Task.checkCancellation()
+                        let directories = batch.filter { $0.kind == .directory }
+                        guard directories.count <= DirectoryReader.maximumEntryCount - received.count else {
+                            throw FilaFailure(errno: E2BIG, path: path)
                         }
-                        if let types = self.selection.fileTypes {
-                            return node.kind == .regular
-                                && types.contains((node.name as NSString).pathExtension.lowercased())
-                        }
-                        return picksFiles
-                    })
-                } while cursor != 0
+                        received.append(contentsOf: directories.map(RemoteFavoriteShare.node))
+                    }
+                } else {
+                    repeat {
+                        let page = try await link.list(directory: path, cursor: cursor)
+                        cursor = page.cursor
+                        guard !Task.isCancelled, let self else { return }
+                        let picksFiles = selection.picksFiles
+                        received.append(contentsOf: page.entries.filter { node in
+                            if node.isNavigable {
+                                return true
+                            }
+                            if let types = self.selection.fileTypes {
+                                return node.kind == .regular
+                                    && types.contains((node.name as NSString).pathExtension.lowercased())
+                            }
+                            return picksFiles
+                        })
+                    } while cursor != 0
+                }
                 guard let self, !Task.isCancelled else {
                     return
                 }
@@ -360,7 +405,9 @@ final class SaveDestinationViewController: UIViewController {
                     let title: String = if selection.fileTypes != nil {
                         String(localized: "No audio files. Choose a different folder.")
                     } else {
-                        selection.picksFiles ? String(localized: "This folder is empty. You can still choose it.") : String(localized: "No subfolders. You can still save here.")
+                        selection.picksFiles || selection.shareFolder != nil
+                            ? String(localized: "This folder is empty. You can still choose it.")
+                            : String(localized: "No subfolders. You can still save here.")
                     }
                     list.backgroundView = StatusView(content: .message(symbol: "folder", title: title))
                 }
@@ -384,12 +431,13 @@ final class SaveDestinationViewController: UIViewController {
         view.endEditing(true)
         guard let navigation = navigationController else { return }
         if let existing = navigation.viewControllers.first(where: {
-            ($0 as? SaveDestinationViewController)?.directory.path == url.path
+            guard let picker = $0 as? SaveDestinationViewController else { return false }
+            return picker.shareBackend == shareBackend && picker.directory.path == url.path
         }) {
             navigation.popToViewController(existing, animated: true)
         } else {
             navigation.setViewControllers(
-                [SaveDestinationViewController(directory: url, link: link, selection: selection, isRoot: true)],
+                [SaveDestinationViewController(directory: url, link: link, selection: selection, isRoot: true, shareBackend: shareBackend)],
                 animated: false,
             )
         }
@@ -398,7 +446,7 @@ final class SaveDestinationViewController: UIViewController {
     private func open(_ url: URL) {
         view.endEditing(true)
         navigationController?.pushViewController(
-            SaveDestinationViewController(directory: url, link: link, selection: selection),
+            SaveDestinationViewController(directory: url, link: link, selection: selection, shareBackend: shareBackend),
             animated: true,
         )
     }
@@ -482,9 +530,73 @@ final class SaveDestinationViewController: UIViewController {
         guard selection.fileTypes == nil, confirmItem.isEnabled else { return }
         confirmItem.isEnabled = false
         work?.cancel()
+        if let confirm = selection.shareFolder {
+            let folder = sharingFolder
+            dismiss(animated: true) { confirm(folder) }
+            return
+        }
         let destination = selection.name
             .map { directory.appendingPathComponent($0, isDirectory: !selection.namesFile) } ?? directory
         dismiss(animated: true) { [selection] in selection.confirm(destination) }
+    }
+
+    private var sharingFolder: SharingFolder {
+        guard let shareBackend else { return .local(directory.path) }
+        guard let path = try? ServicePath(directory.path) else { return .unavailable }
+        return .backend(FileLocation(backend: shareBackend, path: path))
+    }
+
+    private var crumbs: [PathBarView.Crumb] {
+        guard case let .backend(location) = sharingFolder else { return PathBarView.localCrumbs(for: directory.path) }
+        let root = SharingFolder.backend(FileLocation(backend: location.backend, path: .root))
+        let icon = FilePresentation.image(for: .artwork("folder"))
+        var crumbs = [PathBarView.Crumb(title: root.displayName, target: "/", icon: icon)]
+        var target = ""
+        for component in location.path.components {
+            target += "/" + component
+            crumbs.append(.init(title: FilePresentation.visibleName(component), target: target, icon: icon))
+        }
+        return crumbs
+    }
+
+    private func sharingDestinations() -> [UIMenuElement] {
+        let local = FileSession.shared.local
+        let open: (SharingFolder) -> Void = { [weak self] folder in
+            guard let self, let navigation = navigationController else { return }
+            navigation.setViewControllers([SaveDestinationViewController(folder: folder, link: link, selection: selection)], animated: false)
+        }
+        func section(_ title: String, _ rows: [UIAction]) -> [UIMenu] {
+            rows.isEmpty ? [] : [UIMenu(title: title, children: rows)]
+        }
+        var places = FilaMenu.placeActions(open: { open(.local($0)) }, openLocation: nil)
+        if let documents = SidebarLocation.documentsPath,
+           !places.contains(where: { $0.title == String(localized: "Fila Documents") }) {
+            places.insert(UIAction(
+                title: String(localized: "Fila Documents"),
+                image: FilePresentation.image(for: .artwork("home")),
+            ) { _ in open(.local(documents)) }, at: 0)
+        }
+        let authorized = AuthorizedFolders.shared.roots.map { root in
+            UIAction(title: root.displayName, image: SidebarLocation.image(for: root)) { _ in
+                open(.backend(FileLocation(backend: root.location.backend, path: .root)))
+            }
+        }
+        let favorites = SidebarLocation.favorites.compactMap { location -> UIAction? in
+            guard let backend = BackendComposition.registry.backend(location.backend) as? any FileBackend else { return nil }
+            let folder: SharingFolder = backend.id == local.id ? .local(local.absolutePath(location.path)) : .backend(location)
+            let details = [backend.root.displayName, location.path.parent?.description, folder.isReadOnly ? String(localized: "Read Only") : nil]
+                .compactMap { $0 }.filter { !$0.isEmpty }
+            return UIAction(
+                title: folder.displayName,
+                subtitle: details.joined(separator: " · "),
+                image: FilePresentation.image(for: .artwork("folder")),
+            ) { _ in open(folder) }
+        }
+        let goToPath = UIAction(title: String(localized: "Go to Path…")) { [weak self] _ in self?.promptGoToPath() }
+        return section(String(localized: "Places"), places)
+            + section(AuthorizedFolders.title, authorized)
+            + section(String(localized: "Personal Favorites"), favorites)
+            + (shareBackend == nil ? FilaMenu.groups([goToPath]) : [])
     }
 }
 
@@ -500,6 +612,8 @@ extension SaveDestinationViewController: UICollectionViewDelegate {
             dismiss(animated: true) { [selection] in selection.confirm(chosen) }
             return
         }
-        open(directory.appendingPathComponent(node.name, isDirectory: true))
+        guard FilaGuard.isComponent(node.name) else { return }
+        let child = (directory.path as NSString).appendingPathComponent(node.name)
+        open(URL(fileURLWithPath: child, isDirectory: true))
     }
 }

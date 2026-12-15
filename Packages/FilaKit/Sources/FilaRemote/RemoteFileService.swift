@@ -1,20 +1,19 @@
 import FilaProtocol
 import Foundation
 
-/// The slice of `filad` the network features need.
+/// The file operations a WebDAV listener can use.
 ///
 /// A protocol rather than `DaemonLink` itself for one reason: this package has
 /// to be exercised by `swift test` on a Mac with no daemon, no XPC and no Xcode,
 /// and a server that hands out the root filesystem is the last thing in this
-/// project that should be shipped untested. There are exactly two conformances
-/// — the app's pass-through to `DaemonLink`, and the harness's one over a
-/// scratch directory — and there will not be a third.
+/// project that should be shipped untested. The app also adapts security-scoped
+/// local folders and read-only remote favorites to the same interface.
 ///
-/// Every method here is a daemon operation and nothing else. The server never
-/// calls `open(2)`, `unlink(2)` or `stat(2)` itself: the app runs as `mobile`
+/// The server never calls `open(2)`, `unlink(2)` or `stat(2)` itself: the app runs as `mobile`
 /// and would serve only what `mobile` can reach, and — far worse — a write that
 /// did not travel through the daemon would not meet `FilaGuard`.
 public protocol RemoteFileService: Sendable {
+    var isReadOnly: Bool { get }
     /// Every entry of a directory. The daemon pages; the conformance is what
     /// hides that, because a listing that stops halfway is a listing that hides
     /// the user's files from their own Mac.
@@ -44,6 +43,7 @@ public protocol RemoteFileService: Sendable {
 }
 
 public extension RemoteFileService {
+    var isReadOnly: Bool { false }
     /// Where `path` actually lands once every symlink in it has been followed
     /// — the path the kernel will reach when a verb opens, creates or renames
     /// it — or nil when that cannot be settled.

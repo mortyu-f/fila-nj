@@ -19,13 +19,16 @@ extension PathBarView {
         if local.rootPath != "/" {
             let roots = [local.rootPath, URL(fileURLWithPath: local.rootPath).resolvingSymlinksInPath().path]
             if let root = roots.first(where: { path == $0 || path.hasPrefix($0 + "/") }) {
-                crumbs = [Crumb(title: local.root.displayName, target: root, icon: folder)]
+                let title = SidebarLocation.isDocuments(root) ? String(localized: "Fila Documents") : local.root.displayName
+                crumbs = [Crumb(title: title, target: root, icon: folder)]
                 prefix = root
             }
         }
+        let documents = SidebarLocation.documentsPath.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
         for component in path.dropFirst(prefix.count).split(separator: "/").map(String.init) {
             prefix += "/" + component
-            crumbs.append(Crumb(title: FilePresentation.visibleName(component), target: prefix, icon: folder))
+            let title = prefix == documents ? String(localized: "Fila Documents") : FilePresentation.visibleName(component)
+            crumbs.append(Crumb(title: title, target: prefix, icon: folder))
         }
         return crumbs
     }

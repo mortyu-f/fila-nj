@@ -175,7 +175,7 @@ public final class WebDAVServer: @unchecked Sendable {
         return false
     }
 
-    public func start(_ configuration: Configuration) throws {
+    public func start(_ configuration: Configuration, service: RemoteFileService? = nil) throws {
         guard !configuration.password.isEmpty else { throw StartFailure.passwordRequired }
         guard let port = NWEndpoint.Port(rawValue: configuration.port) else { throw StartFailure.invalidPort }
 
@@ -210,6 +210,7 @@ public final class WebDAVServer: @unchecked Sendable {
 
         let run = UUID()
         let nonces = DigestNonces()
+        let activeService = service ?? self.service
         lock.lock()
         generation = run
         self.listener = listener
@@ -238,7 +239,7 @@ public final class WebDAVServer: @unchecked Sendable {
             .childChannelInitializer { [weak self] channel in
                 guard let self else { return channel.eventLoop.makeFailedFuture(HTTPFailure.closed) }
                 return channel.eventLoop.makeCompletedFuture {
-                    try self.accept(channel, run: run, configuration: configuration, nonces: nonces)
+                    try self.accept(channel, run: run, configuration: configuration, nonces: nonces, service: activeService)
                 }
             }
             .withNWListener(listener)
@@ -321,7 +322,13 @@ public final class WebDAVServer: @unchecked Sendable {
 
     // MARK: - Connections
 
-    private func accept(_ channel: Channel, run: UUID, configuration: Configuration, nonces: DigestNonces) throws {
+    private func accept(
+        _ channel: Channel,
+        run: UUID,
+        configuration: Configuration,
+        nonces: DigestNonces,
+        service: RemoteFileService,
+    ) throws {
         lock.lock()
         var accepted = generation == run && listener != nil
         var evicted: Channel?

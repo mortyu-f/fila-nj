@@ -22,7 +22,9 @@ struct WebDAVHandler {
     /// rather than the app reading it.
     static let discardableBodyByteCount = 1 * 1024 * 1024
 
-    static let allowedMethods = "OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND"
+    var allowedMethods: String {
+        service.isReadOnly ? "OPTIONS, GET, HEAD, PROPFIND" : "OPTIONS, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND"
+    }
 
     // MARK: - Loop
 
@@ -124,6 +126,10 @@ struct WebDAVHandler {
 
     private func route(_ request: HTTPRequest, path: String, on http: HTTPConnection) async throws -> Int {
         let mutates = ["PUT", "DELETE", "MKCOL", "MOVE", "COPY"].contains(request.method)
+        if mutates, service.isReadOnly {
+            try await respond(http, 405, headers: [("Allow", allowedMethods)], close: request.method == "PUT")
+            return 405
+        }
         let unsupportedCondition = request.header("if") != nil
             || request.header("if-match") != nil
             || request.header("if-unmodified-since") != nil
@@ -145,7 +151,7 @@ struct WebDAVHandler {
         case "MOVE": return try await move(request, path: path, on: http)
         case "COPY": return try await copy(request, path: path, on: http)
         default:
-            try await respond(http, 405, headers: [("Allow", Self.allowedMethods)])
+            try await respond(http, 405, headers: [("Allow", allowedMethods)])
             return 405
         }
     }

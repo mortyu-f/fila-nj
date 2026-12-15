@@ -14,11 +14,13 @@ import Foundation
 /// in a package instead of inside the daemon target.
 final class LocalService: RemoteFileService, @unchecked Sendable {
     let operations: FileOperations
+    let isReadOnly: Bool
     private let jobDelayNanoseconds: UInt64
 
-    init(bootstrapRoot: String = "", jobDelayNanoseconds: UInt64 = 0) {
+    init(bootstrapRoot: String = "", jobDelayNanoseconds: UInt64 = 0, isReadOnly: Bool = false) {
         operations = FileOperations(bootstrapRoot: bootstrapRoot)
         self.jobDelayNanoseconds = jobDelayNanoseconds
+        self.isReadOnly = isReadOnly
     }
 
     func list(_ directory: String) async throws -> [FileNode] {

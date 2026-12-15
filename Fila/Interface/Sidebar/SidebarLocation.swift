@@ -75,6 +75,28 @@ struct SidebarPlace: Hashable {
 /// the backend's own, and the shell opens it through the module's screen
 /// route rather than any concrete type.
 enum SidebarLocation {
+    @MainActor static var documentsPath: String? {
+        BackendComposition.host.inboxDirectory
+            ?? (FileSession.shared.local.rootPath == "/" ? nil : FileSession.shared.local.rootPath)
+    }
+
+    @MainActor static func isDocuments(_ path: String) -> Bool {
+        guard let root = documentsPath else { return false }
+        return path == root || path == URL(fileURLWithPath: root).resolvingSymlinksInPath().path
+    }
+
+    @MainActor static var favorites: [FileLocation] {
+        let model = BackendComposition.sidebar
+        var seen = Set<FileLocation>()
+        return model.order.flatMap { id in
+            model.contribution(of: id).favorites.compactMap { row in
+                guard let path = row.path else { return nil }
+                let location = FileLocation(backend: id, path: path)
+                return seen.insert(location).inserted ? location : nil
+            }
+        }
+    }
+
     enum Destination {
         case directory(SidebarPlace)
         case catalog(BackendRoot)

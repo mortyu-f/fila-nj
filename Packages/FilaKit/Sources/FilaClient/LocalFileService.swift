@@ -224,8 +224,12 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
     }
 
     public func details(of path: String) async throws -> FileDetails {
-        try await run("stat \(path)") { if let scopedFolder = self.scopedFolder, path != scopedFolder.path {
-                _ = try self.scopedReadPath(FilaPath.directory(of: path))
+        try await run("stat \(path)") {
+            if let scopedFolder = self.scopedFolder, !path.utf8.elementsEqual(scopedFolder.path.utf8) {
+                let root = try FilaPath.resolve(scopedFolder.path)
+                if !path.utf8.elementsEqual(root.utf8) {
+                    _ = try self.scopedReadPath(FilaPath.directory(of: path))
+                }
             }
             return try self.operations.details(of: path)
         }
@@ -291,6 +295,25 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
     }
 
     public func startJob(_ job: JobRequest) async throws -> UInt64 {
+        try await startJob(job, completion: nil)
+    }
+
+    /// A caller of this scoped service awaits its own job, independently of the
+    /// app's main file session and its job event stream.
+    public func awaitScopedJob(_ job: JobRequest) async throws -> FilaFailure {
+        guard scopedFolder != nil else { throw FilaFailure(code: .invalidRequest) }
+        return try await withCheckedThrowingContinuation { continuation in
+            Task {
+                do {
+                    _ = try await startJob(job) { continuation.resume(returning: $0) }
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func startJob(_ job: JobRequest, completion: (@Sendable (FilaFailure) -> Void)?) async throws -> UInt64 {
         try await run("startJob \(job.kind)") {
             let identifier = self.nextJobIdentifier
             self.nextJobIdentifier &+= 1
@@ -311,6 +334,7 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
             let lane = job.kind == .search ? self.searchQueue : self.jobQueue
             lane.async {
                 let outcome = work.run { progress in
+                    guard completion == nil else { return }
                     self.streams.yield(JobUpdate(identifier: identifier, event: .progress(progress)))
                 } matches: { batch in
                     self.streams.yield(SearchUpdate(identifier: identifier, batch: batch))
@@ -321,7 +345,11 @@ public final class LocalFileService: LocalFileAccess, @unchecked Sendable {
                     FilaLog.level(for: outcome.code),
                     "job \(identifier) \(outcome.path ?? "-") \(FilaLog.describe(outcome))",
                 )
-                self.streams.yield(JobUpdate(identifier: identifier, event: .completed(outcome, skipped: work.skippedItems)))
+                if let completion {
+                    completion(outcome)
+                } else {
+                    self.streams.yield(JobUpdate(identifier: identifier, event: .completed(outcome, skipped: work.skippedItems)))
+                }
                 // Dropped after the completion is out, so a cancel that arrives
                 // in between still finds the job rather than silently doing
                 // nothing.

@@ -26,6 +26,7 @@ final class Harness {
 
     init(
         service: RemoteFileService = LocalService(),
+        activeService: RemoteFileService? = nil,
         ioTimeout: TimeAmount = .seconds(HTTPConnection.readTimeoutSeconds),
         webRoot: String? = nil,
         typeIcon: (@Sendable (String, Bool) async -> Data?)? = nil,
@@ -42,7 +43,7 @@ final class Harness {
             advertisesBonjour: false,
             webRoot: URL(fileURLWithPath: webRoot ?? web.root, isDirectory: true),
             typeIcon: typeIcon,
-        ))
+        ), service: activeService)
         var found: UInt16?
         for _ in 0 ..< 100 {
             if case let .running(port) = server.status {
@@ -148,6 +149,25 @@ final class Reports: @unchecked Sendable {
 
 @Suite("WebDAV over a real socket", .serialized)
 struct ServerTests {
+    @Test
+    func `The listener uses the selected service and refuses all writes to a read-only share`() async throws {
+        let harness = try await Harness(activeService: LocalService(isReadOnly: true))
+        harness.scratch.file("original.txt", contents: "original")
+        let options = try await harness.send("OPTIONS", "/")
+        #expect(options.header("allow") == "OPTIONS, GET, HEAD, PROPFIND")
+        let listing = try await harness.send("PROPFIND", "/", headers: ["Depth": "1"])
+        #expect(listing.status == 207)
+        #expect(listing.text.contains("original.txt"))
+        #expect(try await harness.send("GET", "/original.txt").text == "original")
+        #expect(try await harness.send("PUT", "/original.txt", body: Data("changed".utf8)).status == 405)
+        #expect(try await harness.send("DELETE", "/original.txt").status == 405)
+        #expect(try await harness.send("MKCOL", "/created").status == 405)
+        for method in ["MOVE", "COPY"] {
+            #expect(try await harness.send(method, "/original.txt", headers: ["Destination": "/renamed.txt"]).status == 405)
+        }
+        #expect(try await harness.send("GET", "/original.txt").text == "original")
+    }
+
     @Test
     func `Long backend jobs do not consume the socket idle timeout`() async throws {
         let harness = try await Harness(service: LocalService(jobDelayNanoseconds: 600_000_000), ioTimeout: .milliseconds(250))
