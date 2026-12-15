@@ -1,6 +1,7 @@
 import Darwin
 import FilaBackendKit
 import FilaClient
+import FilaFileOps
 import FilaProtocol
 import FilaRemote
 import Foundation

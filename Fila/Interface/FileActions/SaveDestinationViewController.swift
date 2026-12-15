@@ -3,6 +3,7 @@ import Darwin
 import FilaBackendKit
 import FilaBackendUI
 import FilaClient
+import FilaFileOps
 import FilaProtocol
 import SnapKit
 import Then
