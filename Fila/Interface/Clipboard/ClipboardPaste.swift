@@ -142,9 +142,9 @@ final class ClipboardPaste {
         ))
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Fila clipboard transfer") { [weak self, weak job] in
             Task { @MainActor in
-                guard let self, let job, active === job else { return }
-                pause(job.id)
-                endBackgroundTask()
+                guard let self, let job, self.active === job else { return }
+                self.pause(job.id)
+                self.endBackgroundTask()
             }
         }
         work = Task { [weak presenter] in
