@@ -7,8 +7,6 @@
 
 fila-nj 是 Fila 的非官方二次开发版本，目标是在未越狱的 iPhone 和 iPad 上提供一个更贴近 iOS「文件」使用习惯的文件管理应用。用户可以在同一个界面管理 Fila 文稿、iOS 授权的目录、网络共享和个人收藏。感谢 OwnGoal Studio 和 Fila 的所有贡献者。[原项目 OwnGoal Studio / Fila](https://github.com/owngoal-dev/Fila)
 
-在 iPhone 或 iPad 上浏览、整理和编辑文件。在受支持的系统环境中安装 Fila，即可使用 root 权限访问系统文件。
-
 ![预览](./Documentation/screenshots.png)
 
 ## 二次开发改动
@@ -19,38 +17,20 @@ fila-nj 是 Fila 的非官方二次开发版本，目标是在未越狱的 iPhon
 - 「存储到 fila-nj」可选择 Fila 文稿、已授权目录、SMB 或 WebDAV 文件夹以及个人收藏。局域网文件共享可发布本地目录，也可将远程收藏发布为只读共享。
 - 文件菜单支持「压缩为…」和解压。支持解压 RAR，以及创建 ZIP、7z 和 TAR 等归档。
 
-## 安装
+## 在 iPhone 或 iPad 上安装
 
-OwnGoal Studio 的上游软件源提供原版 Fila。要安装 fila-nj，请使用本仓库构建的 IPA。
-
-**[apt.owngoal.dev](https://apt.owngoal.dev/)**
-
-本仓库的测试 IPA 可从 `fila-macos-ci` 分支成功运行的构建产物下载。[本仓库构建产物](https://github.com/mortyu-f/fila-nj/actions/workflows/ci.yml?query=branch%3Afila-macos-ci) · [Fila 官方发布](https://github.com/owngoal-dev/Fila/releases)
-
-| 安装方式 | 软件包 | 文件访问 |
-| --- | --- | --- |
-| [roothide](https://github.com/roothide) 引导环境 | `iphoneos-arm64e` `.deb` | Root 访问 |
-| Rootless 引导环境（`/var/jb`） | `iphoneos-arm64` `.deb` | Root 访问 |
-| TrollStore | `Fila_<version>.tipa` | `mobile` 用户有权访问的文件 |
-| AltStore、SideStore 或 Sideloadly | `Fila_<version>.ipa` | Fila 文稿、iOS 授权的目录和网络共享 |
-
-需要 iOS 15 或更高版本。`.deb` 除应用外还会安装 root 守护进程、归档辅助程序，以及按需启动守护进程的 launchd 任务。Fila 的 root 权限来自该守护进程，因此仅包含应用本体的 `.tipa` 和 `.ipa` 没有 root 权限。`.ipa` 在构建时不包含特权、应用程序和音乐模块，因此不含任何私有 API。
-
-侧载时，请为 fila-nj 和「存储到 fila-nj」扩展配置同一 App Group。
+需要 iOS 15 或更高版本。从 `fila-macos-ci` 分支成功运行的构建产物下载 `Fila_<version>.ipa`，再用 SideStore、AltStore 或 Sideloadly 安装。侧载时，请为 fila-nj 和「存储到 fila-nj」扩展配置同一个 App Group。[GitHub Actions 构建产物](https://github.com/mortyu-f/fila-nj/actions/workflows/ci.yml?query=branch%3Afila-macos-ci)
 
 ## 功能
 
 - **整理**：拷贝、移动、重命名和删除文件。删除的项目默认移到废纸篓，可从中恢复。使用标签页同时打开多个文件夹，在标签页之间以及与其他应用之间拖放项目，通过收藏返回已保存的位置。
 - **搜索**：按名称查找文件和文件夹。搜索不会查看文件内容。
 - **网络共享**：在设置 → 服务器中添加 SMB 或 WebDAV 服务器。已保存的共享会出现在边栏中，浏览方式与普通文件夹相同。所有软件包均包含此功能，`.ipa` 也不例外。
-- **应用**：浏览已安装的应用，并在安装方式允许时打开其程序包或数据文件夹。可直接在文件列表中安装 `.deb`、`.tipa` 和 `.ipa` 软件包。
-- **查看与编辑**：编辑文本时显示语法高亮，并可查找和自动换行，还可编辑属性列表。预览图片和 PDF，播放音频和视频，以十六进制查看二进制文件，查看 Mach-O 详情，浏览音乐资料库，向其中导入音频，以及删除曲目。
+- **查看与编辑**：编辑文本时显示语法高亮，并可查找和自动换行，还可编辑属性列表。预览图片和 PDF，播放音频和视频，以十六进制查看二进制文件，查看 Mach-O 详情。
 - **归档**：浏览并解压 ZIP、TAR、7z、RAR、xar、cpio、ISO、CAB、LHA 和 ar，其中 RAR 为只读。创建 ZIP、7z 和 TAR 归档，可使用 gzip、bzip2、xz、LZMA、lzip、Zstandard 或 LZ4 压缩，并可选择三种压缩级别。ZIP 归档可使用 AES-256 或 ZipCrypto 加密。
 - **分享**：导入文件和照片，从 URL 下载，与其他应用共享，或通过浏览器、WebDAV 客户端在网络上发布文件夹。在其他应用选择「存储到 fila-nj」可打开存储位置选择器。
 - **「文件」**：可在 Fila 中打开文件，也可通过系统选择器授权其他文件夹。「Fila 文稿」在 Fila 内管理。
-- **终端**：使用 `.deb` 时，可运行可执行文件，或在当前文件夹打开 shell。以 root 身份开启会话需要 Face ID、Touch ID 或密码验证。`.tipa` 和 `.ipa` 不提供终端。
 - **查看详情**：在属性中读取和修改权限、所有者、标志与扩展属性，并可计算校验和。在任务中查看拷贝和下载进度，在设置中查阅 Fila 自身的日志。
-- **删除保护**：Fila 拒绝删除、移动或替换关键系统文件夹，但其中的内容仍可编辑；该规则由守护进程强制执行，不受设置影响。
 
 可用的文件夹和操作取决于 Fila 的安装方式。界面提供 13 种语言：简体中文、繁体中文、英语、日语、韩语、法语、德语、西班牙语、意大利语、葡萄牙语（巴西）、俄语、阿拉伯语和越南语。
 
@@ -112,7 +92,5 @@ make install          # 为已连接的设备构建并更新安装
 Fila 保留原始版权声明 **Copyright (c) 2026 OwnGoal Studio**。完整版权声明和 MIT 授权条款随源码和 IPA 一起分发。[MIT 许可证](LICENSE)
 
 第三方组件各自适用其开源许可证。IPA 内的 `Licenses.json` 可在「设置 → 关于 Fila → 许可证」中查看。CI 和发布页上的 IPA 还会附带 `LICENSE.txt` 和 `Third-Party-Licenses.json`。依赖审查记录了上游来源仍待确认的情况。[第三方许可声明](Licenses/README.md) · [依赖审查](Licenses/Compatibility.md)
-
-`.deb` 软件包不适用于 App Store。
 
 欢迎加入 [Discord](https://discord.gg/vqhDEep2mN) 社区。

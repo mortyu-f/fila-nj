@@ -7,8 +7,6 @@
 
 fila-nj is an independent fork that makes file management on a non-jailbroken iPhone or iPad feel more like using the built-in Files app. It brings Fila Documents, folders authorized through iOS, network shares, and favorites into one place. Thanks to OwnGoal Studio and the Fila contributors. [Original Fila project](https://github.com/owngoal-dev/Fila)
 
-Browse, organize, and edit files on your iPhone or iPad. Install Fila on a supported system environment to access system files with root privileges.
-
 ![Preview](./Documentation/screenshots.png)
 
 ## Changes in this fork
@@ -19,38 +17,20 @@ Browse, organize, and edit files on your iPhone or iPad. Install Fila on a suppo
 - Choose Fila Documents, an authorized folder, an SMB or WebDAV folder, or a favorite in **Save to fila-nj**. The network file-sharing server can publish local folders and offer remote favorites as read-only shares.
 - Use **Compress as…** and extraction from file menus. RAR is supported for extraction, and ZIP, 7z and TAR variants can be created.
 
-## Install
+## Install on iPhone or iPad
 
-OwnGoal Studio’s package feed distributes the original Fila. To install fila-nj, use the IPA built by this repository.
-
-**[apt.owngoal.dev](https://apt.owngoal.dev/)**
-
-This fork publishes its development IPA in successful builds of the `fila-macos-ci` branch. [Fork build artifacts](https://github.com/mortyu-f/fila-nj/actions/workflows/ci.yml?query=branch%3Afila-macos-ci) · [Official Fila releases](https://github.com/owngoal-dev/Fila/releases)
-
-| Installation | Package | File access |
-| --- | --- | --- |
-| [roothide](https://github.com/roothide) bootstrap | `iphoneos-arm64e` `.deb` | Root access |
-| Rootless bootstrap (`/var/jb`) | `iphoneos-arm64` `.deb` | Root access |
-| TrollStore | `Fila_<version>.tipa` | Files the `mobile` user can reach |
-| AltStore, SideStore, or Sideloadly | `Fila_<version>.ipa` | Fila Documents, folders authorized in Files, and network shares |
-
-Requires iOS 15 or later. The `.deb` installs the app together with a root daemon, an archive helper, and a launchd job that starts the daemon on demand. That daemon is what gives Fila root access, so the `.tipa` and `.ipa`, which carry the app alone, do not have it. The `.ipa` is built without the privileged, Applications and Music modules, so it contains no private API.
-
-When sideloading, provision the same App Group for fila-nj and its Save to fila-nj extension.
+Requires iOS 15 or later. Download `Fila_<version>.ipa` from a successful build of the `fila-macos-ci` branch and install it with SideStore, AltStore, or Sideloadly. Provision the same App Group for fila-nj and its **Save to fila-nj** share extension. [GitHub Actions builds](https://github.com/mortyu-f/fila-nj/actions/workflows/ci.yml?query=branch%3Afila-macos-ci)
 
 ## Features
 
 - **Organize**: Copy, move, rename, and delete files. Deleted items go to Trash by default, where you can restore them. Keep folders open in tabs, drag items between tabs and into other apps, and return to saved locations through Favorites.
 - **Search**: Find files and folders by name. Search does not look inside file contents.
 - **Network shares**: Add SMB or WebDAV servers in Settings → Servers. Saved shares appear in the sidebar and browse like any other folder. Included in every package, the `.ipa` as well.
-- **Apps**: Browse installed apps and open their bundle or data folder when your installation allows it. Install `.deb`, `.tipa`, and `.ipa` packages straight from the file list.
-- **View and edit**: Edit text with syntax highlighting, find and soft wrap, and edit property lists. Preview images and PDFs, play audio and video, inspect binaries in hex, and read Mach-O details. Browse the Music library, import audio into it, and delete tracks.
+- **View and edit**: Edit text with syntax highlighting, find and soft wrap, and edit property lists. Preview images and PDFs, play audio and video, inspect binaries in hex, and read Mach-O details.
 - **Archives**: Browse and extract ZIP, TAR, 7z, RAR, xar, cpio, ISO, CAB, LHA, and ar; RAR is read-only. Create ZIP, 7z, and TAR archives, with gzip, bzip2, xz, LZMA, lzip, Zstandard, or LZ4 compression and a choice of three compression levels. A ZIP archive can be encrypted with AES-256 or ZipCrypto.
 - **Share**: Import files and photos, download from a URL, share with other apps, or publish a folder over the network through a browser or WebDAV client. Save to fila-nj in another app’s share sheet opens a destination picker.
 - **Files app**: Open files in Fila or grant access to folders with the system picker. Fila Documents is managed in Fila.
-- **Terminal**: With the `.deb`, run an executable or open a shell in the current folder. A session as root asks for Face ID, Touch ID, or your passcode. The `.tipa` and `.ipa` have no terminal.
 - **Inspect**: Read and change permissions, owner, flags, and extended attributes in Properties, and calculate checksums. Watch copies and downloads in Tasks, and read Fila’s own log in Settings.
-- **Deletion protection**: Fila refuses to delete, move, or replace key system folders. Everything inside them stays editable, and the daemon enforces the rule regardless of settings.
 
 Available folders and actions depend on how you install Fila. The interface is available in 13 languages: Arabic, English, French, German, Italian, Japanese, Korean, Portuguese (Brazil), Russian, Simplified Chinese, Spanish, Traditional Chinese, and Vietnamese.
 
@@ -112,7 +92,5 @@ Contributor notes are in [AGENTS.md](AGENTS.md).
 Fila's original copyright notice is **Copyright (c) 2026 OwnGoal Studio**. The full notice and MIT terms accompany the source and are embedded in the IPA. [MIT License](LICENSE)
 
 Third-party components retain their own licenses. The IPA embeds `Licenses.json`, available in Settings → About Fila → Licenses. IPA downloads from CI and releases also include `LICENSE.txt` and `Third-Party-Licenses.json`. The dependency review documents upstream provenance limitations. [Third-party notices](Licenses/README.md) · [Dependency review](Licenses/Compatibility.md)
-
-The `.deb` packages are not for the App Store.
 
 Join the community on [Discord](https://discord.gg/vqhDEep2mN).
