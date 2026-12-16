@@ -85,6 +85,7 @@ mkdir -p "$(dirname "$payload_app")"
 /usr/bin/ditto "$app_bundle" "$payload_app"
 rm -rf "$payload_app/_CodeSignature"
 rm -f "$payload_app/embedded.mobileprovision"
+install -m 0644 "$scripts/../LICENSE" "$payload_app/LICENSE.txt"
 
 bash "$(dirname "$0")/sign-extensions.sh" "$payload_app" "$kind"
 if [[ "$kind" == tipa ]]; then

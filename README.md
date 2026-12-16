@@ -3,26 +3,36 @@
   <a href="README_zh-Hans.md">简体中文</a>
 </p>
 
-# Fila
+# Fila Modification
+
+An independent fork of Fila for iPhone and iPad, focused on file management across local folders and servers when sideloaded. Thanks to OwnGoal Studio and the Fila contributors. [Original Fila project](https://github.com/owngoal-dev/Fila)
 
 Browse, organize, and edit files on your iPhone or iPad. Install Fila on a supported system environment to access system files with root privileges.
 
 ![Preview](./Documentation/screenshots.png)
 
+## Changes in this fork
+
+- Open the iOS folder picker on first launch, name new bookmarks after the selected folders, and revoke access from the sidebar. Fila Documents uses the App Group shared with the save extension.
+- Browse and search local, SMB, and WebDAV folders. Manage personal favorites in the sidebar, copy and move files between locations, or share selected files through the iOS share sheet.
+- Paste with a progress window that shows the current file and overall progress. Run transfers in the background, pause, resume, or stop them from the clipboard. One clipboard transfer runs at a time and paused transfers are scoped to the current app session.
+- Choose Fila Documents, an authorized folder, an SMB or WebDAV folder, or a favorite in **Save to Fila**. The network file-sharing server can publish local folders and offer remote favorites as read-only shares.
+- Use **Compress as…** and extraction from file menus. RAR is supported for extraction, and ZIP, 7z and TAR variants can be created.
+
 ## Install
 
-On a supported device, add the OwnGoal Studio repository in your preferred package manager:
+OwnGoal Studio's package feed is available from your preferred package manager on supported devices.
 
 **[apt.owngoal.dev](https://apt.owngoal.dev/)**
 
-Packages are also on [GitHub Releases](https://github.com/owngoal-dev/Fila/releases). Choose the file that matches how you install apps.
+This fork publishes its development IPA in successful builds of the `fila-macos-ci` branch. [Fork build artifacts](https://github.com/mortyu-f/fila-modification/actions/workflows/ci.yml?query=branch%3Afila-macos-ci) · [Official Fila releases](https://github.com/owngoal-dev/Fila/releases)
 
 | Installation | Package | File access |
 | --- | --- | --- |
 | [roothide](https://github.com/roothide) bootstrap | `iphoneos-arm64e` `.deb` | Root access |
 | Rootless bootstrap (`/var/jb`) | `iphoneos-arm64` `.deb` | Root access |
 | TrollStore | `Fila_<version>.tipa` | Files the `mobile` user can reach |
-| AltStore, SideStore, or Sideloadly | `Fila_<version>.ipa` | Fila’s own files, files you import, and network shares |
+| AltStore, SideStore, or Sideloadly | `Fila_<version>.ipa` | Fila Documents, folders authorized in Files, and network shares |
 
 Requires iOS 15 or later. The `.deb` installs the app together with a root daemon, an archive helper, and a launchd job that starts the daemon on demand. That daemon is what gives Fila root access, so the `.tipa` and `.ipa`, which carry the app alone, do not have it. The `.ipa` is built without the privileged, Applications and Music modules, so it contains no private API.
 
@@ -32,11 +42,11 @@ When sideloading, provision the same App Group for Fila and its Save to Fila ext
 
 - **Organize**: Copy, move, rename, and delete files. Deleted items go to Trash by default, where you can restore them. Keep folders open in tabs, drag items between tabs and into other apps, and return to saved locations through Favorites.
 - **Search**: Find files and folders by name. Search does not look inside file contents.
-- **Network shares**: Add SMB servers in Settings → Servers. Saved shares appear in the sidebar and browse like any other folder. Included in every package, the `.ipa` as well.
+- **Network shares**: Add SMB or WebDAV servers in Settings → Servers. Saved shares appear in the sidebar and browse like any other folder. Included in every package, the `.ipa` as well.
 - **Apps**: Browse installed apps and open their bundle or data folder when your installation allows it. Install `.deb`, `.tipa`, and `.ipa` packages straight from the file list.
 - **View and edit**: Edit text with syntax highlighting, find and soft wrap, and edit property lists. Preview images and PDFs, play audio and video, inspect binaries in hex, and read Mach-O details. Browse the Music library, import audio into it, and delete tracks.
 - **Archives**: Browse and extract ZIP, TAR, 7z, RAR, xar, cpio, ISO, CAB, LHA, and ar; RAR is read-only. Create ZIP, 7z, and TAR archives, with gzip, bzip2, xz, LZMA, lzip, Zstandard, or LZ4 compression and a choice of three compression levels. A ZIP archive can be encrypted with AES-256 or ZipCrypto.
-- **Share**: Import files and photos, download from a URL, share with other apps, or publish a folder over the network through a browser or WebDAV client. Save to Fila in another app’s share sheet saves files directly in Fila Documents.
+- **Share**: Import files and photos, download from a URL, share with other apps, or publish a folder over the network through a browser or WebDAV client. Save to Fila in another app’s share sheet opens a destination picker.
 - **Files app**: Open files in Fila or grant access to folders with the system picker. Fila Documents is managed in Fila.
 - **Terminal**: With the `.deb`, run an executable or open a shell in the current folder. A session as root asks for Face ID, Touch ID, or your passcode. The `.tipa` and `.ipa` have no terminal.
 - **Inspect**: Read and change permissions, owner, flags, and extended attributes in Properties, and calculate checksums. Watch copies and downloads in Tasks, and read Fila’s own log in Settings.
@@ -52,7 +62,7 @@ Deleted items go to Trash by default. Open Trash and choose Put Back to restore 
 
 To share a folder with another device, open Settings → File Sharing. Choose a folder, set a user name, password, and port, and turn on sharing. The user name is `fila` and the port is 8080 unless you change them. Fila shows the resulting address and a QR code to scan. On the other device connected to the same network, open that address in a browser or WebDAV client and sign in. Turn on Keep Sharing in Background to keep serving while Fila is not on screen. The connection is not encrypted, so share only on a network you trust.
 
-To reach a network share, open Settings → Servers, add an SMB server with its address and credentials, and it appears in the sidebar. The same page edits and removes saved servers.
+To reach a network share, open Settings → Servers, add an SMB or WebDAV server with its address and credentials, and it appears in the sidebar. The same page edits and removes saved servers.
 
 ## Links and Shortcuts
 
@@ -99,7 +109,9 @@ Contributor notes are in [AGENTS.md](AGENTS.md).
 
 ## License
 
-Fila is available under the [MIT License](LICENSE).
+Fila's original copyright notice is **Copyright (c) 2026 OwnGoal Studio**. The full notice and MIT terms accompany the source and are embedded in the IPA. [MIT License](LICENSE)
+
+Third-party components retain their own licenses. The IPA embeds `Licenses.json`, available in Settings → About Fila → Licenses. IPA downloads from CI and releases also include `LICENSE.txt` and `Third-Party-Licenses.json`. The dependency review documents upstream provenance limitations. [Third-party notices](Licenses/README.md) · [Dependency review](Licenses/Compatibility.md)
 
 The `.deb` packages are not for the App Store.
 

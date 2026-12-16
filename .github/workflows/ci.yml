@@ -176,8 +176,12 @@ jobs:
           set -euo pipefail
           version="$(make --no-print-directory print-version)"
           cd build/Packages
+          unzip -p "Fila_${version}.ipa" Payload/Fila.app/LICENSE.txt > LICENSE.txt
+          unzip -p "Fila_${version}.ipa" Payload/Fila.app/Licenses.json > Third-Party-Licenses.json
           shasum -a 256 \
             "Fila_${version}.ipa" \
+            LICENSE.txt \
+            Third-Party-Licenses.json \
             "Fila_${version}_sandboxed_dSYMs.zip" > SHA256SUMS.sandboxed
           cat SHA256SUMS.sandboxed
       - uses: actions/upload-artifact@v4

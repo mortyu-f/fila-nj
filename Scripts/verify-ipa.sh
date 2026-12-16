@@ -51,6 +51,27 @@ app="$payload_root/Payload/Fila.app"
 info="$app/Info.plist"
 plist_value() { /usr/libexec/PlistBuddy -c "Print :$1" "$info" 2>/dev/null || true; }
 
+license="$(dirname "$0")/../LICENSE"
+cmp -s "$license" "$app/LICENSE.txt" || fail "app bundle is missing the unmodified Fila license"
+python3 - "$license" "$app/Licenses.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+license_path, notices_path = map(Path, sys.argv[1:])
+try:
+    notices = json.loads(notices_path.read_text(encoding="utf-8"))
+    own_license = license_path.read_text(encoding="utf-8")
+    app_notices = [entry for entry in notices if entry["id"] == "app/Fila"]
+    third_party = [entry for entry in notices if entry["id"] != "app/Fila"]
+    if len(app_notices) != 1 or app_notices[0]["text"] != own_license or not third_party:
+        raise ValueError("expected the complete Fila license and third-party notices")
+    if any(not entry["text"].strip() for entry in third_party):
+        raise ValueError("found an empty third-party notice")
+except (OSError, ValueError, KeyError, TypeError) as error:
+    sys.exit(f"error: invalid bundled license notices: {error}")
+PY
+
 expect "CFBundleIdentifier" "$(plist_value CFBundleIdentifier)" "wiki.qaq.fila"
 expect "CFBundleShortVersionString" "$(plist_value CFBundleShortVersionString)" "$version"
 

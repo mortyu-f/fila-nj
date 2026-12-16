@@ -88,6 +88,8 @@ jobs:
             "wiki.qaq.fila_${version}_iphoneos-arm64e.deb" \
             "Fila_${version}.tipa" \
             "Fila_${version}.ipa" \
+            LICENSE.txt \
+            Third-Party-Licenses.json \
             "Fila_${version}_dSYMs.zip" \
             "Fila_${version}_sandboxed_dSYMs.zip" > SHA256SUMS
           cat SHA256SUMS
@@ -108,10 +110,19 @@ jobs:
           SHA-256 sums are in \`SHA256SUMS\`.
           NOTES
           fi
+          cat >> "$notes" <<'LICENSE_NOTES'
+
+          This release is built from Fila Modification, an independent fork of
+          [Fila by OwnGoal Studio](https://github.com/owngoal-dev/Fila).
+          The IPA includes Fila's MIT license and third-party notices, also
+          available as the LICENSE.txt and Third-Party-Licenses.json assets below.
+          LICENSE_NOTES
           files=("build/Packages/wiki.qaq.fila_${version}_iphoneos-arm64.deb"
                  "build/Packages/wiki.qaq.fila_${version}_iphoneos-arm64e.deb"
                  "build/Packages/Fila_${version}.tipa"
                  "build/Packages/Fila_${version}.ipa"
+                 "build/Packages/LICENSE.txt"
+                 "build/Packages/Third-Party-Licenses.json"
                  "build/Packages/Fila_${version}_dSYMs.zip"
                  "build/Packages/Fila_${version}_sandboxed_dSYMs.zip"
                  "build/Packages/SHA256SUMS")
