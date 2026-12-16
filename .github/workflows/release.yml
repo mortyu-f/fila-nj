@@ -104,7 +104,7 @@ jobs:
             cp "Documentation/Releases/$version.md" "$notes"
           else
             cat > "$notes" <<NOTES
-          Fila $version, for roothide and for rootless (/var/jb) bootstraps, for
+          fila-nj $version, for roothide and for rootless (/var/jb) bootstraps, for
           TrollStore, and as an ordinary IPA to sideload.
 
           SHA-256 sums are in \`SHA256SUMS\`.
@@ -112,7 +112,7 @@ jobs:
           fi
           cat >> "$notes" <<'LICENSE_NOTES'
 
-          This release is built from Fila Modification, an independent fork of
+          This release is built from fila-nj, an independent fork of
           [Fila by OwnGoal Studio](https://github.com/owngoal-dev/Fila).
           The IPA includes Fila's MIT license and third-party notices, also
           available as the LICENSE.txt and Third-Party-Licenses.json assets below.
@@ -131,5 +131,5 @@ jobs:
             gh release edit "$GITHUB_REF_NAME" --notes-file "$notes"
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag \
-              --title "Fila $version" --notes-file "$notes" "${files[@]}"
+              --title "fila-nj $version" --notes-file "$notes" "${files[@]}"
           fi

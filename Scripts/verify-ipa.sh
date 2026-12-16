@@ -72,6 +72,7 @@ except (OSError, ValueError, KeyError, TypeError) as error:
     sys.exit(f"error: invalid bundled license notices: {error}")
 PY
 
+expect "CFBundleDisplayName" "$(plist_value CFBundleDisplayName)" "fila-nj"
 expect "CFBundleIdentifier" "$(plist_value CFBundleIdentifier)" "wiki.qaq.fila"
 expect "CFBundleShortVersionString" "$(plist_value CFBundleShortVersionString)" "$version"
 

@@ -1,6 +1,7 @@
 {
-  "name": "Fila",
-  "description": "Root file manager for iOS on custom firmware",
-  "icon": "https://owngoal-dev.github.io/Fila/icon.png",
-  "homepage": "https://github.com/owngoal-dev/Fila"
+  "name": "fila-nj",
+  "description": "File manager for non-jailbroken iPhones and iPads",
+  "icon": "https://raw.githubusercontent.com/mortyu-f/fila-nj/fila-macos-ci/Fila/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "homepage": "https://github.com/mortyu-f/fila-nj",
+  "upstream": "https://github.com/owngoal-dev/Fila"
 }

@@ -1332,7 +1332,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Packaging/Fila-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Fila;
+				INFOPLIST_KEY_CFBundleDisplayName = "fila-nj";
+				INFOPLIST_KEY_CFBundleName = "fila-nj";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Fila uses your music library to show songs and save the changes you request.";
@@ -1378,7 +1379,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Packaging/Fila-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Fila;
+				INFOPLIST_KEY_CFBundleDisplayName = "fila-nj";
+				INFOPLIST_KEY_CFBundleName = "fila-nj";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Fila uses your music library to show songs and save the changes you request.";
@@ -1457,7 +1459,7 @@
 				ENABLE_DEBUG_DYLIB = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Packaging/FilaSaveAction-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Save to Fila";
+				INFOPLIST_KEY_CFBundleDisplayName = "Save to fila-nj";
 				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.fila.saveaction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1478,7 +1480,7 @@
 				ENABLE_DEBUG_DYLIB = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Packaging/FilaSaveAction-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Save to Fila";
+				INFOPLIST_KEY_CFBundleDisplayName = "Save to fila-nj";
 				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.fila.saveaction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1922,7 +1924,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Packaging/Fila-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Fila;
+				INFOPLIST_KEY_CFBundleDisplayName = "fila-nj";
+				INFOPLIST_KEY_CFBundleName = "fila-nj";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Authenticate before running a terminal session as root.";
@@ -1964,7 +1967,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Packaging/Fila-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Fila;
+				INFOPLIST_KEY_CFBundleDisplayName = "fila-nj";
+				INFOPLIST_KEY_CFBundleName = "fila-nj";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Authenticate before running a terminal session as root.";

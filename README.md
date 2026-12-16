@@ -3,9 +3,9 @@
   <a href="README_zh-Hans.md">简体中文</a>
 </p>
 
-# Fila Modification
+# fila-nj
 
-Fila Modification is an independent fork that makes file management on a non-jailbroken iPhone or iPad feel more like using the built-in Files app. It brings Fila Documents, folders authorized through iOS, network shares, and favorites into one place. Thanks to OwnGoal Studio and the Fila contributors. [Original Fila project](https://github.com/owngoal-dev/Fila)
+fila-nj is an independent fork that makes file management on a non-jailbroken iPhone or iPad feel more like using the built-in Files app. It brings Fila Documents, folders authorized through iOS, network shares, and favorites into one place. Thanks to OwnGoal Studio and the Fila contributors. [Original Fila project](https://github.com/owngoal-dev/Fila)
 
 Browse, organize, and edit files on your iPhone or iPad. Install Fila on a supported system environment to access system files with root privileges.
 
@@ -16,16 +16,16 @@ Browse, organize, and edit files on your iPhone or iPad. Install Fila on a suppo
 - Open the iOS folder picker on first launch, name new bookmarks after the selected folders, and revoke access from the sidebar. Fila Documents uses the App Group shared with the save extension.
 - Browse and search local, SMB, and WebDAV folders. Manage personal favorites in the sidebar, copy and move files between locations, or share selected files through the iOS share sheet.
 - Paste with a progress window that shows the current file and overall progress. Run transfers in the background, pause, resume, or stop them from the clipboard. One clipboard transfer runs at a time and paused transfers are scoped to the current app session.
-- Choose Fila Documents, an authorized folder, an SMB or WebDAV folder, or a favorite in **Save to Fila**. The network file-sharing server can publish local folders and offer remote favorites as read-only shares.
+- Choose Fila Documents, an authorized folder, an SMB or WebDAV folder, or a favorite in **Save to fila-nj**. The network file-sharing server can publish local folders and offer remote favorites as read-only shares.
 - Use **Compress as…** and extraction from file menus. RAR is supported for extraction, and ZIP, 7z and TAR variants can be created.
 
 ## Install
 
-OwnGoal Studio's package feed is available from your preferred package manager on supported devices.
+OwnGoal Studio’s package feed distributes the original Fila. To install fila-nj, use the IPA built by this repository.
 
 **[apt.owngoal.dev](https://apt.owngoal.dev/)**
 
-This fork publishes its development IPA in successful builds of the `fila-macos-ci` branch. [Fork build artifacts](https://github.com/mortyu-f/fila-modification/actions/workflows/ci.yml?query=branch%3Afila-macos-ci) · [Official Fila releases](https://github.com/owngoal-dev/Fila/releases)
+This fork publishes its development IPA in successful builds of the `fila-macos-ci` branch. [Fork build artifacts](https://github.com/mortyu-f/fila-nj/actions/workflows/ci.yml?query=branch%3Afila-macos-ci) · [Official Fila releases](https://github.com/owngoal-dev/Fila/releases)
 
 | Installation | Package | File access |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ This fork publishes its development IPA in successful builds of the `fila-macos-
 
 Requires iOS 15 or later. The `.deb` installs the app together with a root daemon, an archive helper, and a launchd job that starts the daemon on demand. That daemon is what gives Fila root access, so the `.tipa` and `.ipa`, which carry the app alone, do not have it. The `.ipa` is built without the privileged, Applications and Music modules, so it contains no private API.
 
-When sideloading, provision the same App Group for Fila and its Save to Fila extension.
+When sideloading, provision the same App Group for fila-nj and its Save to fila-nj extension.
 
 ## Features
 
@@ -46,7 +46,7 @@ When sideloading, provision the same App Group for Fila and its Save to Fila ext
 - **Apps**: Browse installed apps and open their bundle or data folder when your installation allows it. Install `.deb`, `.tipa`, and `.ipa` packages straight from the file list.
 - **View and edit**: Edit text with syntax highlighting, find and soft wrap, and edit property lists. Preview images and PDFs, play audio and video, inspect binaries in hex, and read Mach-O details. Browse the Music library, import audio into it, and delete tracks.
 - **Archives**: Browse and extract ZIP, TAR, 7z, RAR, xar, cpio, ISO, CAB, LHA, and ar; RAR is read-only. Create ZIP, 7z, and TAR archives, with gzip, bzip2, xz, LZMA, lzip, Zstandard, or LZ4 compression and a choice of three compression levels. A ZIP archive can be encrypted with AES-256 or ZipCrypto.
-- **Share**: Import files and photos, download from a URL, share with other apps, or publish a folder over the network through a browser or WebDAV client. Save to Fila in another app’s share sheet opens a destination picker.
+- **Share**: Import files and photos, download from a URL, share with other apps, or publish a folder over the network through a browser or WebDAV client. Save to fila-nj in another app’s share sheet opens a destination picker.
 - **Files app**: Open files in Fila or grant access to folders with the system picker. Fila Documents is managed in Fila.
 - **Terminal**: With the `.deb`, run an executable or open a shell in the current folder. A session as root asks for Face ID, Touch ID, or your passcode. The `.tipa` and `.ipa` have no terminal.
 - **Inspect**: Read and change permissions, owner, flags, and extended attributes in Properties, and calculate checksums. Watch copies and downloads in Tasks, and read Fila’s own log in Settings.

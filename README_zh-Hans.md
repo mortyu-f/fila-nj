@@ -3,9 +3,9 @@
   <a href="README_zh-Hans.md">简体中文</a>
 </p>
 
-# Fila Modification
+# fila-nj
 
-Fila Modification 是 Fila 的非官方二次开发版本，目标是在未越狱的 iPhone 和 iPad 上提供一个更贴近 iOS「文件」使用习惯的文件管理应用。用户可以在同一个界面管理 Fila 文稿、iOS 授权的目录、网络共享和个人收藏。感谢 OwnGoal Studio 和 Fila 的所有贡献者。[原项目 OwnGoal Studio / Fila](https://github.com/owngoal-dev/Fila)
+fila-nj 是 Fila 的非官方二次开发版本，目标是在未越狱的 iPhone 和 iPad 上提供一个更贴近 iOS「文件」使用习惯的文件管理应用。用户可以在同一个界面管理 Fila 文稿、iOS 授权的目录、网络共享和个人收藏。感谢 OwnGoal Studio 和 Fila 的所有贡献者。[原项目 OwnGoal Studio / Fila](https://github.com/owngoal-dev/Fila)
 
 在 iPhone 或 iPad 上浏览、整理和编辑文件。在受支持的系统环境中安装 Fila，即可使用 root 权限访问系统文件。
 
@@ -13,19 +13,19 @@ Fila Modification 是 Fila 的非官方二次开发版本，目标是在未越�
 
 ## 二次开发改动
 
-- 首次启动打开 iOS 文件夹选择器，新书签自动使用选中的目录名，也可从边栏撤销授权。Fila 文稿存放在主应用与「存储到 Fila」扩展共享的 App Group。
+- 首次启动打开 iOS 文件夹选择器，新书签自动使用选中的目录名，也可从边栏撤销授权。Fila 文稿存放在主应用与「存储到 fila-nj」扩展共享的 App Group。
 - 浏览和搜索本地、SMB 和 WebDAV 目录，在边栏管理个人收藏，在不同位置间拷贝或移动文件，并通过 iOS 系统分享选中的文件。
 - 粘贴弹窗会显示当前文件名和总进度，支持后台传输、暂停和取消。可在剪贴板继续或停止任务。同一时间只运行一个粘贴任务，暂停进度仅在本次应用运行中有效。
-- 「存储到 Fila」可选择 Fila 文稿、已授权目录、SMB 或 WebDAV 文件夹以及个人收藏。局域网文件共享可发布本地目录，也可将远程收藏发布为只读共享。
+- 「存储到 fila-nj」可选择 Fila 文稿、已授权目录、SMB 或 WebDAV 文件夹以及个人收藏。局域网文件共享可发布本地目录，也可将远程收藏发布为只读共享。
 - 文件菜单支持「压缩为…」和解压。支持解压 RAR，以及创建 ZIP、7z 和 TAR 等归档。
 
 ## 安装
 
-在受支持的设备上，可以通过包管理器使用 OwnGoal Studio 的上游软件源。
+OwnGoal Studio 的上游软件源提供原版 Fila。要安装 fila-nj，请使用本仓库构建的 IPA。
 
 **[apt.owngoal.dev](https://apt.owngoal.dev/)**
 
-本仓库的测试 IPA 可从 `fila-macos-ci` 分支成功运行的构建产物下载。[本仓库构建产物](https://github.com/mortyu-f/fila-modification/actions/workflows/ci.yml?query=branch%3Afila-macos-ci) · [Fila 官方发布](https://github.com/owngoal-dev/Fila/releases)
+本仓库的测试 IPA 可从 `fila-macos-ci` 分支成功运行的构建产物下载。[本仓库构建产物](https://github.com/mortyu-f/fila-nj/actions/workflows/ci.yml?query=branch%3Afila-macos-ci) · [Fila 官方发布](https://github.com/owngoal-dev/Fila/releases)
 
 | 安装方式 | 软件包 | 文件访问 |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Fila Modification 是 Fila 的非官方二次开发版本，目标是在未越�
 
 需要 iOS 15 或更高版本。`.deb` 除应用外还会安装 root 守护进程、归档辅助程序，以及按需启动守护进程的 launchd 任务。Fila 的 root 权限来自该守护进程，因此仅包含应用本体的 `.tipa` 和 `.ipa` 没有 root 权限。`.ipa` 在构建时不包含特权、应用程序和音乐模块，因此不含任何私有 API。
 
-侧载时，请为 Fila 和「存储到 Fila」扩展配置同一 App Group。
+侧载时，请为 fila-nj 和「存储到 fila-nj」扩展配置同一 App Group。
 
 ## 功能
 
@@ -46,7 +46,7 @@ Fila Modification 是 Fila 的非官方二次开发版本，目标是在未越�
 - **应用**：浏览已安装的应用，并在安装方式允许时打开其程序包或数据文件夹。可直接在文件列表中安装 `.deb`、`.tipa` 和 `.ipa` 软件包。
 - **查看与编辑**：编辑文本时显示语法高亮，并可查找和自动换行，还可编辑属性列表。预览图片和 PDF，播放音频和视频，以十六进制查看二进制文件，查看 Mach-O 详情，浏览音乐资料库，向其中导入音频，以及删除曲目。
 - **归档**：浏览并解压 ZIP、TAR、7z、RAR、xar、cpio、ISO、CAB、LHA 和 ar，其中 RAR 为只读。创建 ZIP、7z 和 TAR 归档，可使用 gzip、bzip2、xz、LZMA、lzip、Zstandard 或 LZ4 压缩，并可选择三种压缩级别。ZIP 归档可使用 AES-256 或 ZipCrypto 加密。
-- **分享**：导入文件和照片，从 URL 下载，与其他应用共享，或通过浏览器、WebDAV 客户端在网络上发布文件夹。在其他应用选择「存储到 Fila」可打开存储位置选择器。
+- **分享**：导入文件和照片，从 URL 下载，与其他应用共享，或通过浏览器、WebDAV 客户端在网络上发布文件夹。在其他应用选择「存储到 fila-nj」可打开存储位置选择器。
 - **「文件」**：可在 Fila 中打开文件，也可通过系统选择器授权其他文件夹。「Fila 文稿」在 Fila 内管理。
 - **终端**：使用 `.deb` 时，可运行可执行文件，或在当前文件夹打开 shell。以 root 身份开启会话需要 Face ID、Touch ID 或密码验证。`.tipa` 和 `.ipa` 不提供终端。
 - **查看详情**：在属性中读取和修改权限、所有者、标志与扩展属性，并可计算校验和。在任务中查看拷贝和下载进度，在设置中查阅 Fila 自身的日志。

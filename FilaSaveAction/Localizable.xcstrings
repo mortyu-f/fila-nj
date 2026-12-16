@@ -564,84 +564,84 @@
         }
       }
     },
-    "Save to Fila" : {
+    "Save to fila-nj" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save to Fila"
+            "value" : "Save to fila-nj"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "存储到 Fila"
+            "value" : "存储到 fila-nj"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الحفظ في Fila"
+            "value" : "الحفظ في fila-nj"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Fila sichern"
+            "value" : "In fila-nj sichern"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar en Fila"
+            "value" : "Guardar en fila-nj"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer dans Fila"
+            "value" : "Enregistrer dans fila-nj"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salva in Fila"
+            "value" : "Salva in fila-nj"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filaに保存"
+            "value" : "fila-njに保存"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fila에 저장"
+            "value" : "fila-nj에 저장"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvar no Fila"
+            "value" : "Salvar no fila-nj"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сохранить в Fila"
+            "value" : "Сохранить в fila-nj"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lưu vào Fila"
+            "value" : "Lưu vào fila-nj"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "儲存到 Fila"
+            "value" : "儲存到 fila-nj"
           }
         }
       }
@@ -690,84 +690,84 @@
         }
       }
     },
-    "Saving to Fila…" : {
+    "Saving to fila-nj…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saving to Fila…"
+            "value" : "Saving to fila-nj…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在存储到 Fila…"
+            "value" : "正在存储到 fila-nj…"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "جارٍ الحفظ في Fila…"
+            "value" : "جارٍ الحفظ في fila-nj…"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird in Fila gesichert …"
+            "value" : "Wird in fila-nj gesichert …"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardando en Fila…"
+            "value" : "Guardando en fila-nj…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrement dans Fila…"
+            "value" : "Enregistrement dans fila-nj…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvataggio in Fila…"
+            "value" : "Salvataggio in fila-nj…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filaに保存中…"
+            "value" : "fila-njに保存中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fila에 저장하는 중…"
+            "value" : "fila-nj에 저장하는 중…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvando no Fila…"
+            "value" : "Salvando no fila-nj…"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сохранение в Fila…"
+            "value" : "Сохранение в fila-nj…"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Đang lưu vào Fila…"
+            "value" : "Đang lưu vào fila-nj…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在儲存到 Fila…"
+            "value" : "正在儲存到 fila-nj…"
           }
         }
       }
@@ -859,13 +859,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享 Fila 文稿不可用。Fila 与分享扩展需要使用同一个 App Group。"
+            "value" : "共享 Fila 文稿不可用。fila-nj 与分享扩展需要使用同一个 App Group。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享 Fila 文件無法使用。Fila 與分享延伸功能需要使用同一個 App Group。"
+            "value" : "共享 Fila 文件無法使用。fila-nj 與分享延伸功能需要使用同一個 App Group。"
           }
         }
       }

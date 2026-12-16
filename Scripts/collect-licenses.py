@@ -74,7 +74,7 @@ def app_entry(project):
     item = entry(
         "Fila",
         xcconfig_setting(os.path.join(project, "Configuration", "Version.xcconfig"), "MARKETING_VERSION"),
-        manifest.get("homepage", ""),
+        manifest["upstream"],
         read(os.path.join(project, "LICENSE")),
     )
     item["id"] = "app/Fila"
