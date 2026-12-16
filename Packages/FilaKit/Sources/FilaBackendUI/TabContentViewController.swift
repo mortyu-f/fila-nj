@@ -155,6 +155,47 @@
             }
         }
 
+        public static func fileSortItem() -> UIBarButtonItem {
+            let title = String(localized: "Sort By", bundle: .module)
+            let choices = UIDeferredMenuElement.uncached { done in
+                guard let shell = BackendScreens.shell else { return done([]) }
+                let current = shell.fileSort
+                let keys = FileSortKey.allCases.map { key in
+                    let label = switch key {
+                    case .name: String(localized: "Name", bundle: .module)
+                    case .date: String(localized: "Date Modified", bundle: .module)
+                    case .size: String(localized: "Size", bundle: .module)
+                    case .kind: String(localized: "Kind", bundle: .module)
+                    }
+                    return UIAction(title: label, state: key == current.key ? .on : .off) { _ in
+                        shell.setFileSort(key: key, ascending: shell.fileSort.ascending)
+                    }
+                }
+                let directions = [true, false].map { ascending in
+                    let label = ascending
+                        ? String(localized: "Ascending", bundle: .module)
+                        : String(localized: "Descending", bundle: .module)
+                    return UIAction(title: label, state: ascending == current.ascending ? .on : .off) { _ in
+                        shell.setFileSort(key: shell.fileSort.key, ascending: ascending)
+                    }
+                }
+                done([
+                    UIMenu(options: [.displayInline, .singleSelection], children: keys),
+                    UIMenu(options: [.displayInline, .singleSelection], children: directions),
+                ])
+            }
+            let item = UIBarButtonItem(
+                image: UIImage(systemName: "arrow.up.arrow.down"),
+                menu: UIMenu(title: title, children: [choices]),
+            )
+            item.accessibilityLabel = title
+            item.title = title
+            if #available(iOS 26.0, *) {
+                item.sharesBackground = false
+            }
+            return item
+        }
+
         /// The clipboard on a folder's page, beside the ellipsis while something
         /// is held: what can be done with it here. `paste` copies or moves the
         /// items into the page's folder — chosen now, whatever they were taken

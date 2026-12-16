@@ -272,7 +272,7 @@ final class ClipboardViewController: TabContentViewController {
         toggle.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             if paused {
-                ClipboardPaste.shared.resume(id, from: self)
+                ClipboardPaste.shared.resumeFromClipboard(id, from: self)
             } else {
                 ClipboardPaste.shared.pause(id)
             }

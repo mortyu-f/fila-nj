@@ -135,11 +135,6 @@ extension FileBrowserViewController {
         let display: [UIMenuElement] = [
             layoutToggleAction(),
             hiddenFilesToggleAction(),
-            UIMenu(
-                title: String(localized: "Sort By"),
-                image: UIImage(systemName: "arrow.up.arrow.down"),
-                children: sortMenuElements(),
-            ),
         ]
         // Collapsed, the leading bookmark opens the Places page, so this menu
         // need not offer the same destinations a second time. A wide layout
@@ -274,39 +269,6 @@ extension FileBrowserViewController {
     private func openLocation(_ location: BackendLocation) {
         guard let screen = SidebarLocation.screen(for: location) else { return }
         shell?.replace(screen)
-    }
-
-    func sortMenuElements() -> [UIMenuElement] {
-        let titles: [FileSortKey: String] = [
-            .name: String(localized: "Name"),
-            .date: String(localized: "Date"),
-            .size: String(localized: "Size"),
-            .kind: String(localized: "Kind"),
-        ]
-        let keys = FileSortKey.allCases.map { key in
-            UIAction(
-                title: titles[key] ?? key.rawValue,
-                state: session.sortKey == key ? .on : .off,
-            ) { [weak self] _ in
-                guard let self else { return }
-                session.setSort(key: key, ascending: session.sortAscending)
-                viewPreferenceChanged(relayout: false)
-            }
-        }
-        let directions = [true, false].map { ascending in
-            UIAction(
-                title: ascending ? String(localized: "Ascending") : String(localized: "Descending"),
-                state: session.sortAscending == ascending ? .on : .off,
-            ) { [weak self] _ in
-                guard let self else { return }
-                session.setSort(key: session.sortKey, ascending: ascending)
-                viewPreferenceChanged(relayout: false)
-            }
-        }
-        return [
-            UIMenu(options: [.displayInline, .singleSelection], children: keys),
-            UIMenu(options: [.displayInline, .singleSelection], children: directions),
-        ]
     }
 
     func newMenu() -> UIMenu {

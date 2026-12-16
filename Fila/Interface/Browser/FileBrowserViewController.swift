@@ -142,6 +142,7 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         // From here, not the view's load: a paste that lands while this page
         // is being prepared must already be in the items the push shows.
         NotificationCenter.default.addObserver(self, selector: #selector(clipboardChanged), name: .filaClipboardChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(fileSortChanged), name: .filaFileSortChanged, object: nil)
     }
 
     @available(*, unavailable)
@@ -348,11 +349,17 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
         wantsSearchButton = true
     }
 
-    /// The ellipsis, and the clipboard beside it while something is held —
+    /// The ellipsis and sort, then the clipboard while something is held —
     /// never in the trash, where nothing is pasted, nor during selection.
     private var barItems: [UIBarButtonItem] {
         let showsClipboard = !isEditing && !isTrash && (!FileClipboard.shared.isEmpty || ClipboardPaste.shared.hasJobs)
-        return [moreItem()] + (showsClipboard ? [clipboardItem] : [])
+        return [moreItem(), sortItem] + (showsClipboard ? [clipboardItem] : [])
+    }
+
+    private lazy var sortItem = Self.fileSortItem()
+
+    @objc private func fileSortChanged() {
+        applySnapshot(animated: viewIfLoaded?.window != nil)
     }
 
     /// The bottom bar's Search: the search screen for this folder.

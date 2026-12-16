@@ -16,6 +16,16 @@ final class AppBackendShell: BackendShell {
         .shared
     }
 
+    var fileSort: (key: FileSortKey, ascending: Bool) {
+        (session.sortKey, session.sortAscending)
+    }
+
+    func setFileSort(key: FileSortKey, ascending: Bool) {
+        guard key != session.sortKey || ascending != session.sortAscending else { return }
+        session.setSort(key: key, ascending: ascending)
+        NotificationCenter.default.post(name: .filaFileSortChanged, object: nil)
+    }
+
     func browser(for location: BackendLocation) -> UIViewController? {
         guard location.backend == session.local.id,
               let path = try? ServicePath(location.item)

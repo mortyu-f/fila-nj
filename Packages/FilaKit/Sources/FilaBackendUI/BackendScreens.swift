@@ -3,6 +3,10 @@
     import UIKit
     import UniformTypeIdentifiers
 
+    public extension Notification.Name {
+        static let filaFileSortChanged = Notification.Name("wiki.qaq.fila.fileSortChanged")
+    }
+
     /// Application artwork as the applications module renders it, for every
     /// row that shows an app: the module's own list, the browser's `.app`
     /// folders and containers, the sidebar's decorated recents.
@@ -22,6 +26,10 @@
     /// before any screen exists; a module screen never builds these itself.
     @MainActor
     public protocol BackendShell: AnyObject {
+        /// The ordering shared by local and remote file browsers.
+        var fileSort: (key: FileSortKey, ascending: Bool) { get }
+        func setFileSort(key: FileSortKey, ascending: Bool)
+
         /// A file browser at `location`, to push into the caller's stack.
         func browser(for location: BackendLocation) -> UIViewController?
         /// A file picker over the local filesystem, limited to `fileTypes`

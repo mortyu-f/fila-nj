@@ -52,12 +52,19 @@
             wantsSearchButton = true
             trailingNavigationItems = barItems
             NotificationCenter.default.addObserver(self, selector: #selector(clipboardChanged), name: .filaClipboardChanged, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(fileSortChanged), name: .filaFileSortChanged, object: nil)
         }
 
-        /// The ellipsis, and the clipboard beside it while something is held.
+        /// The ellipsis and sort, then the clipboard while something is held.
         private var barItems: [UIBarButtonItem] {
             guard !isEditing else { return [] }
-            return [actionsItem] + (BackendScreens.shell?.clipboard == nil ? [] : [clipboardItem])
+            return [actionsItem, sortItem] + (BackendScreens.shell?.clipboard == nil ? [] : [clipboardItem])
+        }
+
+        private lazy var sortItem = Self.fileSortItem()
+
+        @objc private func fileSortChanged() {
+            applySnapshot(animated: viewIfLoaded?.window != nil)
         }
 
         @objc private func clipboardChanged() {
@@ -235,6 +242,16 @@
         }
 
         override public func arrange(_ items: [FileEntry]) -> [FileEntry] {
+            let sort = BackendScreens.shell?.fileSort ?? (key: .name, ascending: true)
+            return Self.arrange(items, key: sort.key, ascending: sort.ascending)
+        }
+
+        override public func arranger() -> (@Sendable ([FileEntry]) -> [FileEntry])? {
+            let sort = BackendScreens.shell?.fileSort ?? (key: .name, ascending: true)
+            return { Self.arrange($0, key: sort.key, ascending: sort.ascending) }
+        }
+
+        nonisolated private static func arrange(_ items: [FileEntry], key: FileSortKey, ascending: Bool) -> [FileEntry] {
             // Deduplicated by name, the first arrival kept: a server pages a
             // directory that is live — or answers however it likes — and one
             // entry arriving twice would put two rows with the same identity
@@ -244,7 +261,33 @@
                 if a.entersDirectory != b.entersDirectory {
                     return a.entersDirectory
                 }
-                return a.name.localizedStandardCompare(b.name) == .orderedAscending
+                let order: ComparisonResult = switch key {
+                case .name: ascending ? a.name.localizedStandardCompare(b.name) : b.name.localizedStandardCompare(a.name)
+                case .date: compare(a.modified, b.modified, ascending: ascending)
+                case .size: compare(a.size, b.size, ascending: ascending)
+                case .kind: compare(
+                    (a.name as NSString).pathExtension.lowercased(),
+                    (b.name as NSString).pathExtension.lowercased(),
+                    ascending: ascending,
+                )
+                }
+                if order == .orderedSame {
+                    return a.name.localizedStandardCompare(b.name) == .orderedAscending
+                }
+                return order == .orderedAscending
+            }
+        }
+
+        /// If a server omits metadata, keep those entries after known values
+        /// in either direction. Equal values are ordered by name.
+        nonisolated private static func compare<T: Comparable>(_ lhs: T?, _ rhs: T?, ascending: Bool) -> ComparisonResult {
+            switch (lhs, rhs) {
+            case let (.some(lhs), .some(rhs)):
+                if lhs == rhs { return .orderedSame }
+                return (ascending ? lhs < rhs : lhs > rhs) ? .orderedAscending : .orderedDescending
+            case (.some, nil): return .orderedAscending
+            case (nil, .some): return .orderedDescending
+            case (nil, nil): return .orderedSame
             }
         }
 

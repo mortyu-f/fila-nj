@@ -76,22 +76,22 @@ final class ClipboardPaste {
         jobs.append(job)
         clipboard.clear()
         if active == nil {
-            start(job, from: presenter)
+            start(job, from: presenter, showsProgress: true)
         } else {
             Toast.show(String(localized: "Transfer Paused"))
         }
     }
 
-    func resume(_ id: UUID, from presenter: UIViewController) {
+    func resumeFromClipboard(_ id: UUID, from presenter: UIViewController) {
         guard let job = jobs.first(where: { $0.id == id }), !job.awaitingReplacement else { return }
         guard active == nil else {
             Toast.show(String(localized: "Another transfer is running."))
             return
         }
         if job.needsReplacement {
-            Task { await resolveCollision(job, from: presenter) }
+            Task { await resolveCollision(job, from: presenter, showsProgress: false) }
         } else {
-            start(job, from: presenter)
+            start(job, from: presenter, showsProgress: false)
         }
     }
 
@@ -120,14 +120,14 @@ final class ClipboardPaste {
         FileClipboard.shared.clear()
     }
 
-    private func start(_ job: Job, from presenter: UIViewController) {
+    private func start(_ job: Job, from presenter: UIViewController, showsProgress: Bool) {
         active = job
         job.interruption = nil
         let kind: OperationCenter.Kind = job.mode == .move ? .move : .copy
         FilaLog.info("paste \(job.id) \(kind.rawValue) · \(job.items.count) items · \(job.folder.name)")
-        let cover = JobCover { [weak presenter] in presenter }
+        let cover = showsProgress ? JobCover { [weak presenter] in presenter } : nil
         let visibility = CurrentValueSubject<Bool, Never>(true)
-        cover.show(OperationCoverViewController.Source(
+        cover?.show(OperationCoverViewController.Source(
             snapshot: { [weak self, weak job] in
                 guard let self, let job, visibility.value, active === job, job.interruption == nil else { return nil }
                 return .init(title: kind.runningTitle, subtitle: job.name, progress: job.progress, isCancellable: true)
@@ -150,10 +150,10 @@ final class ClipboardPaste {
         work = Task { [weak presenter] in
             let result = await run(job, kind: kind)
             settle(job, result: result)
-            await cover.settled()
+            await cover?.settled()
             if job.needsReplacement {
                 if visibility.value, let presenter, presenter.viewIfLoaded?.window != nil {
-                    await resolveCollision(job, from: presenter)
+                    await resolveCollision(job, from: presenter, showsProgress: showsProgress)
                 }
             } else if let failure = result.failure, !result.wasCancelled, job.interruption != .stop {
                 FileDelivery.report(failure, mode: job.mode, batch: result.publishedFiles > 0)
@@ -162,7 +162,7 @@ final class ClipboardPaste {
         changed()
     }
 
-    private func resolveCollision(_ job: Job, from presenter: UIViewController) async {
+    private func resolveCollision(_ job: Job, from presenter: UIViewController, showsProgress: Bool) async {
         guard jobs.contains(where: { $0 === job }), !job.awaitingReplacement else { return }
         job.awaitingReplacement = true
         let message = String.LocalizationValue("Files with the same names will be replaced; this cannot be undone. Folders with the same names are merged, and what they already hold is kept.")
@@ -173,7 +173,7 @@ final class ClipboardPaste {
             job.needsReplacement = false
             job.overwrite = true
             if active == nil {
-                start(job, from: presenter)
+                start(job, from: presenter, showsProgress: showsProgress)
             } else {
                 changed()
             }
