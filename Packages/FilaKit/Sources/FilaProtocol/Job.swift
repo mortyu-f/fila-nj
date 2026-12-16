@@ -52,6 +52,9 @@ public struct JobRequest: Sendable, Hashable, Codable {
     /// Replace what is already at the destination. When false a collision fails
     /// the job with `EEXIST` and the client asks the user what to do.
     public var overwrite: Bool
+    /// Once a cross-volume clipboard move publishes, finish removing the
+    /// copied root before honoring pause or stop at the next root.
+    public var finishesPublishedMove: Bool?
     /// The "I know what I am doing" switch. Honoured for every protected node
     /// except the volume root and the bootstrap root, which have no recovery
     /// path on a phone.
@@ -71,6 +74,7 @@ public struct JobRequest: Sendable, Hashable, Codable {
         useTrash: Bool = false,
         trashID: UUID? = nil,
         overwrite: Bool = false,
+        finishesPublishedMove: Bool? = nil,
         overrideGuard: Bool = false,
         query: SearchQuery? = nil,
         archive: ArchiveOptions? = nil,
@@ -81,6 +85,7 @@ public struct JobRequest: Sendable, Hashable, Codable {
         self.useTrash = useTrash
         self.trashID = trashID
         self.overwrite = overwrite
+        self.finishesPublishedMove = finishesPublishedMove
         self.overrideGuard = overrideGuard
         self.query = query
         self.archive = archive

@@ -157,6 +157,7 @@ final class OperationCenter: ObservableObject {
         subtitle: String,
         undo: Undo? = nil,
         feedback: Feedback = .automatic,
+        persistsInterruption: Bool = true,
         whenFinished: ((FilaFailure) -> Void)? = nil,
     ) async throws -> UInt64 {
         var directories = request.sources.map { ($0 as NSString).deletingLastPathComponent }
@@ -204,6 +205,7 @@ final class OperationCenter: ObservableObject {
             control: .job(identifier),
             undo: undo,
             feedback: feedback,
+            persistsInterruption: persistsInterruption,
             whenFinished: whenFinished,
         )
         append(operation)
@@ -240,6 +242,7 @@ final class OperationCenter: ObservableObject {
         subtitle: String,
         undo: Undo? = nil,
         feedback: Feedback = .automatic,
+        persistsInterruption: Bool = true,
         started: ((UInt64) -> Void)? = nil,
     ) async throws -> FilaFailure {
         try await withCheckedThrowingContinuation { continuation in
@@ -255,6 +258,7 @@ final class OperationCenter: ObservableObject {
                         subtitle: subtitle,
                         undo: undo,
                         feedback: feedback,
+                        persistsInterruption: persistsInterruption,
                     ) { continuation.resume(returning: $0) }
                     started?(identifier)
                 } catch {
@@ -630,7 +634,7 @@ final class OperationCenter: ObservableObject {
     /// it stopped is the whole point.
     private func writeBreadcrumb() {
         let inFlight = operations
-            .filter { $0.isRunning && !$0.kind.isInstant }
+            .filter { $0.isRunning && !$0.kind.isInstant && $0.persistsInterruption }
             .map { [$0.kind.rawValue, $0.title, $0.subtitle] }
         let defaults = UserDefaults.standard
         if inFlight.isEmpty {

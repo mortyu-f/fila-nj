@@ -323,6 +323,34 @@ struct FileTransferTests {
     }
 
     @Test
+    func `A paused move resumes after the published file without copying it again`() async throws {
+        source.file("first.txt", contents: "first")
+        source.file("second.txt", contents: "second")
+        let transfer = try request(["first.txt", "second.txt"], mode: .move)
+        let progress = ReportLog()
+        let task = Task {
+            await FileTransfer.run(transfer, staging: staging, checkpointing: true) { report in
+                if !report.planning, report.itemsDone == 1, report.currentName == "second.txt" {
+                    progress.cancelOnce?()
+                }
+            }
+        }
+        progress.cancelOnce = { task.cancel() }
+        let paused = await task.value
+        #expect(paused.wasCancelled)
+        #expect(names(destination) == ["first.txt"])
+        #expect(names(source) == ["first.txt", "second.txt"])
+        #expect(names(stagingScratch).contains("checkpoint.json"))
+
+        let resumed = await FileTransfer.run(transfer, staging: staging, checkpointing: true) { _ in }
+        #expect(resumed.succeeded)
+        #expect(resumed.publishedFiles == 2)
+        #expect(names(source).isEmpty)
+        #expect(contents(destination, "first.txt") == Data("first".utf8))
+        #expect(contents(destination, "second.txt") == Data("second".utf8))
+    }
+
+    @Test
     func `A cancel during a move's cleanup is reported cancelled, never as a success with sources left behind`() async throws {
         source.file("one.txt", contents: "one")
         source.file("two.txt", contents: "two")

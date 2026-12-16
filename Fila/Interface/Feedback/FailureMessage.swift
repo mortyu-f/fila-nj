@@ -48,6 +48,8 @@ enum FailureMessage {
             String(localized: "Transferring between servers needs \(FilePresentation.byteLabel(needed)) of free space on this device for a temporary copy, and only \(FilePresentation.byteLabel(available)) is free. Free up space and try again.")
         case let .sizeMismatch(path, expected, found):
             String(localized: "“\(path.name ?? path.description)” is \(FilePresentation.byteLabel(found)) at the destination instead of \(FilePresentation.byteLabel(expected)). The original was kept. Look in the destination folder before trying again.")
+        case .sourceChanged:
+            String(localized: "The source file changed while the transfer was paused.")
         }
     }
 

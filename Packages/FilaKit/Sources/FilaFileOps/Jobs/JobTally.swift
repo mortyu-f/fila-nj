@@ -28,6 +28,7 @@ final class JobTally {
     /// checked against the reserve then; a nearly full device can still copy
     /// a folder for free, as the whole-folder clone always let it.
     var clonesInPlace = false
+    var allowsRemovalCancellation = true
 
     private let report: (JobProgress) -> Void
 
@@ -259,7 +260,7 @@ func filaRestoreSetID(of name: String, in directory: Int32, path: String, source
 let filaRemoveProgress: removefile_callback_t = { _, path, context in
     guard let context else { return Int32(REMOVEFILE_PROCEED) }
     let tally = Unmanaged<JobTally>.fromOpaque(context).takeUnretainedValue()
-    if tally.job.isCancelled {
+    if tally.allowsRemovalCancellation, tally.job.isCancelled {
         return Int32(REMOVEFILE_STOP)
     }
     tally.beginItem(path.map { String(cString: $0) } ?? "")

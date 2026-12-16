@@ -26,6 +26,8 @@ final class OperationCoverViewController: UIViewController {
         let snapshot: @MainActor () -> Snapshot?
         let changes: AnyPublisher<Void, Never>
         let cancel: @MainActor () -> Void
+        var background: (@MainActor () -> Void)? = nil
+        var pause: (@MainActor () -> Void)? = nil
 
         /// A job's row in `center`.
         @MainActor
@@ -196,8 +198,28 @@ final class OperationCoverViewController: UIViewController {
             close()
         }, for: .touchUpInside)
 
+        let controls: UIView
+        if let background = source.background, let pause = source.pause {
+            let buttons = [(String(localized: "Transfer in Background"), background), (String(localized: "Pause"), pause)]
+                .map { title, action in
+                    let button = UIButton(type: .system)
+                    configure(button, title: title)
+                    button.addAction(UIAction { [weak self] _ in
+                        guard let self, source.snapshot() != nil else { return }
+                        action()
+                        close()
+                    }, for: .touchUpInside)
+                    return button
+                }
+            let row = UIStackView(arrangedSubviews: buttons + [cancelButton])
+            row.distribution = .fillEqually
+            row.spacing = 6
+            controls = row
+        } else {
+            controls = cancelButton
+        }
         let stack = UIStackView(arrangedSubviews: [
-            artwork, titleLabel, subtitleLabel, separator, gauge, countLabel, cancelButton,
+            artwork, titleLabel, subtitleLabel, separator, gauge, countLabel, controls,
         ]).then {
             $0.axis = .vertical
             $0.alignment = .center

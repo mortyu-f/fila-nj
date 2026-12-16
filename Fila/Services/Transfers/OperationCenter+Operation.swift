@@ -83,6 +83,7 @@ extension OperationCenter {
         /// there is nothing to put back after a failure or a cancellation.
         var undo: Undo?
         var feedback: Feedback = .automatic
+        var persistsInterruption = true
         /// Archive members an extraction left out, from its completion. The
         /// log names each one with its reason; the count is what is shown.
         var skippedItems: Int64 = 0

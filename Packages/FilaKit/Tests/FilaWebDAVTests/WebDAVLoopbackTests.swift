@@ -79,6 +79,28 @@ final class Reports: @unchecked Sendable {
 @Suite("WebDAV loopback", .serialized)
 struct WebDAVLoopbackTests {
     @Test
+    func `A ranged download appends only the bytes after its saved offset`() async throws {
+        let loopback = try await LoopbackServer()
+        let expected = pattern(80_000)
+        try expected.write(to: URL(fileURLWithPath: loopback.scratch.path("resume.bin")))
+        let staged = Scratch()
+        let url = URL(fileURLWithPath: staged.path("partial.bin"))
+        let offset = 17_031
+        try expected.prefix(offset).write(to: url)
+        let descriptor = open(url.path, O_WRONLY)
+        try #require(descriptor >= 0)
+        defer { close(descriptor) }
+        try #require(lseek(descriptor, Int64(offset), SEEK_SET) == Int64(offset))
+        let reports = Reports()
+        let service = loopback.service()
+        try await service.copyContents(of: ServicePath("resume.bin"), from: Int64(offset), to: descriptor) {
+            reports.append($0)
+        }
+        #expect(try Data(contentsOf: url) == expected)
+        #expect(reports.all.last?.completed == Int64(expected.count - offset))
+    }
+
+    @Test
     func `A folder lists its children, not itself, with sizes and kinds`() async throws {
         let loopback = try await LoopbackServer()
         loopback.scratch.directory("docs")

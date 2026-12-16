@@ -317,6 +317,22 @@ public protocol FileService: AnyObject, Sendable {
     func changes(in directory: ServicePath) async throws -> AsyncThrowingStream<Void, Error>
 }
 
+/// A backend that can reopen a file at a byte offset. The descriptor is
+/// already positioned at that offset. Reports count only bytes read this time.
+public protocol ResumableFileRead: FileService {
+    func copyContents(
+        of path: ServicePath,
+        from offset: Int64,
+        to descriptor: Int32,
+        progress: @escaping @Sendable (TransferProgress) -> Void,
+    ) async throws
+}
+
+public enum ResumableReadFailure: Error, Sendable {
+    /// The server ignored the requested offset, and no bytes were written.
+    case restartFromBeginning
+}
+
 /// A backend whose root is a filesystem: what the file browser, bookmarks
 /// and transfers work on. Catalogue backends do not conform.
 @MainActor

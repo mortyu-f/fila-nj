@@ -208,7 +208,7 @@ extension OperationCenter {
         switch failure {
         case let refusal as TransferRefusal:
             switch refusal {
-            case let .sameLocation(path), let .insideSource(path), let .sizeMismatch(path, _, _): path.description
+            case let .sameLocation(path), let .insideSource(path), let .sizeMismatch(path, _, _), let .sourceChanged(path): path.description
             default: nil
             }
         case let write as WriteFailure:
@@ -233,7 +233,7 @@ extension OperationCenter {
     /// latest report was when it ran. A megabyte-per-chunk transfer would
     /// otherwise queue thousands of hops with no promise of their order,
     /// and a bar that steps backwards is a bar nobody trusts.
-    private final class ProgressRelay: @unchecked Sendable {
+    final class ProgressRelay: @unchecked Sendable {
         private let lock = NSLock()
         private let report: @MainActor (JobProgress) -> Void
         private var latest: JobProgress?

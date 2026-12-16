@@ -111,13 +111,14 @@ public enum TransferRefusal: Error, Sendable, Equatable {
     /// The destination reported the published file at a different length
     /// than was written: the copy is not trusted and the source is kept.
     case sizeMismatch(ServicePath, expected: Int64, found: Int64)
+    case sourceChanged(ServicePath)
 }
 
 /// What a transfer that ran to its end still owes the user an explanation
 /// for. Thrown as the outcome's failure when it is not empty; a move with
 /// anything retained has not moved, and a copy with anything skipped has
 /// not copied everything.
-public struct TransferShortfall: Error, Sendable, Equatable {
+public struct TransferShortfall: Error, Sendable, Equatable, Codable {
     /// Links and special files, which the neutral contract does not carry
     /// and this transfer refuses to dereference on the user's behalf.
     public var skipped: [ServicePath] = []
@@ -206,9 +207,10 @@ public enum FileTransfer {
     public static func run(
         _ request: TransferRequest,
         staging: URL,
+        checkpointing: Bool = false,
         progress: @escaping @Sendable (TransferProgressReport) -> Void,
     ) async -> TransferOutcome {
-        await Run(request: request, staging: staging, progress: progress).execute()
+        await Run(request: request, staging: staging, checkpointing: checkpointing, progress: progress).execute()
     }
 }
 
@@ -216,7 +218,7 @@ public enum FileTransfer {
 
 /// One thing to carry, in the order it is carried: a directory before
 /// anything inside it.
-private enum Step {
+private enum Step: Codable {
     case directory(source: ServicePath, target: ServicePath)
     case file(source: ServicePath, target: ServicePath, size: Int64, modified: Date?)
 
@@ -225,6 +227,39 @@ private enum Step {
         case let .directory(source, _): source
         case let .file(source, _, _, _): source
         }
+    }
+
+    func byteCount(legs: Int64) -> Int64 {
+        guard case let .file(_, _, size, _) = self else { return 0 }
+        let (bytes, overflow) = max(0, size).multipliedReportingOverflow(by: legs)
+        return overflow ? .max : bytes
+    }
+}
+
+private func combinedBytes(_ first: Int64, _ second: Int64) -> Int64 {
+    let (sum, overflow) = first.addingReportingOverflow(second)
+    return overflow ? .max : max(0, sum)
+}
+
+/// Only paths, metadata and cursors are saved. The caller owns this private
+/// workspace for this process and removes it when the task is settled.
+private struct TransferCheckpoint: Codable {
+    var steps: [Step]
+    var copied: [Step]
+    var sourceDirectories: [ServicePath]
+    var shortfall: TransferShortfall
+    var publishedFiles: Int
+    var nextStep: Int
+    var nextRename: Int
+    var nextFileRemoval: Int
+    var nextDirectoryRemoval: Int
+    var blockedDirectories: Set<ServicePath>
+    var staged: Stage?
+
+    struct Stage: Codable {
+        let step: Int
+        var length: Int64
+        var complete: Bool
     }
 }
 
@@ -253,7 +288,7 @@ private final class Meter: @unchecked Sendable {
     func addPlanned(items: Int64, bytes: Int64) {
         lock.lock()
         itemsTotal += items
-        bytesTotal += bytes
+        bytesTotal = combinedBytes(bytesTotal, bytes)
         lock.unlock()
     }
 
@@ -263,6 +298,13 @@ private final class Meter: @unchecked Sendable {
         planning = false
         lock.unlock()
         emit()
+    }
+
+    func restoreCompleted(items: Int64, bytes: Int64) {
+        lock.lock()
+        itemsDone = items
+        bytesDone = bytes
+        lock.unlock()
     }
 
     func itemFinished(name: String) {
@@ -282,9 +324,9 @@ private final class Meter: @unchecked Sendable {
 
     /// Adds `delta` transferred bytes. Called from a backend's own thread.
     func addBytes(_ delta: Int64) {
-        guard delta > 0 else { return }
+        guard delta != 0 else { return }
         lock.lock()
-        bytesDone += delta
+        bytesDone = combinedBytes(bytesDone, delta)
         lock.unlock()
         emit()
     }
@@ -335,6 +377,7 @@ private final class Meter: @unchecked Sendable {
 private final class Run {
     private let request: TransferRequest
     private let staging: URL
+    private let checkpointing: Bool
     private let meter: Meter
 
     private var steps: [Step] = []
@@ -344,25 +387,40 @@ private final class Run {
     /// Source directories, deepest last as planned; cleaned bottom-up.
     private var sourceDirectories: [ServicePath] = []
     private var publishedFiles = 0
+    private var nextStep = 0
+    private var nextRename = 0
+    private var nextFileRemoval = 0
+    private var nextDirectoryRemoval = 0
+    private var blockedDirectories: Set<ServicePath> = []
+    private var planned = false
+    private var staged: TransferCheckpoint.Stage?
+    private var checkpointFile: URL { staging.appendingPathComponent("checkpoint.json") }
     /// Source directories a move emptied, for the invalidation list.
     private var touchedSourceDirectories: Set<ServicePath> = []
 
     /// Bytes per `read(2)` of a staged file back out for the upload leg.
     private static let chunkSize = 1 << 20
 
-    init(request: TransferRequest, staging: URL, progress: @escaping @Sendable (TransferProgressReport) -> Void) {
+    init(request: TransferRequest, staging: URL, checkpointing: Bool, progress: @escaping @Sendable (TransferProgressReport) -> Void) {
         self.request = request
         self.staging = staging
+        self.checkpointing = checkpointing
         meter = Meter(report: progress)
     }
 
     func execute() async -> TransferOutcome {
         do {
             try refuseEarly()
+            if checkpointing, FileManager.default.fileExists(atPath: checkpointFile.path) {
+                try restoreCheckpoint()
+            }
             if request.isSameBackend, request.mode == .move {
                 try await renameInPlace()
             } else {
-                try await plan()
+                if !planned {
+                    try await plan()
+                    planned = true
+                }
                 meter.startCarrying()
                 try await carry()
                 if request.mode == .move {
@@ -371,7 +429,50 @@ private final class Run {
             }
             return outcome(shortfall.isEmpty ? nil : shortfall)
         } catch {
+            if checkpointing, error is CancellationError || isCollision(error) {
+                // Only a collision offers a retry. An ambiguous publication
+                // is reported as a shortfall, never retried.
+                do { try saveCheckpoint() }
+                catch { return outcome(error) }
+            }
             return outcome(error)
+        }
+    }
+
+    private func isCollision(_ error: Error) -> Bool {
+        if case .alreadyExists? = error as? WriteFailure { return true }
+        return false
+    }
+
+    private func saveCheckpoint() throws {
+        guard planned || (request.isSameBackend && request.mode == .move) else { return }
+        let checkpoint = TransferCheckpoint(
+            steps: steps, copied: copied, sourceDirectories: sourceDirectories, shortfall: shortfall,
+            publishedFiles: publishedFiles, nextStep: nextStep, nextRename: nextRename,
+            nextFileRemoval: nextFileRemoval, nextDirectoryRemoval: nextDirectoryRemoval,
+            blockedDirectories: blockedDirectories, staged: staged,
+        )
+        try JSONEncoder().encode(checkpoint).write(to: checkpointFile, options: .atomic)
+    }
+
+    private func restoreCheckpoint() throws {
+        let checkpoint = try JSONDecoder().decode(TransferCheckpoint.self, from: Data(contentsOf: checkpointFile))
+        steps = checkpoint.steps
+        copied = checkpoint.copied
+        sourceDirectories = checkpoint.sourceDirectories
+        shortfall = checkpoint.shortfall
+        publishedFiles = checkpoint.publishedFiles
+        nextStep = checkpoint.nextStep
+        nextRename = checkpoint.nextRename
+        nextFileRemoval = checkpoint.nextFileRemoval
+        nextDirectoryRemoval = checkpoint.nextDirectoryRemoval
+        blockedDirectories = checkpoint.blockedDirectories
+        staged = checkpoint.staged
+        planned = true
+        if !(request.isSameBackend && request.mode == .move) {
+            meter.addPlanned(items: Int64(steps.count), bytes: steps.reduce(0) { combinedBytes($0, $1.byteCount(legs: legsPerFile)) })
+            let bytes = steps.prefix(nextStep).reduce(Int64(0)) { combinedBytes($0, $1.byteCount(legs: legsPerFile)) }
+            meter.restoreCompleted(items: Int64(nextStep), bytes: bytes)
         }
     }
 
@@ -408,8 +509,9 @@ private final class Run {
     private func renameInPlace() async throws {
         let destination = request.destination
         meter.addPlanned(items: Int64(request.source.paths.count), bytes: 0)
+        meter.restoreCompleted(items: Int64(nextRename), bytes: 0)
         meter.startCarrying()
-        for path in request.source.paths {
+        for path in request.source.paths.dropFirst(nextRename) {
             try Task.checkCancellation()
             let name = path.name ?? ""
             meter.beginItem(name: name)
@@ -418,6 +520,7 @@ private final class Run {
                 touchedSourceDirectories.insert(parent)
             }
             publishedFiles += 1
+            nextRename += 1
             meter.itemFinished(name: name)
         }
     }
@@ -442,7 +545,7 @@ private final class Run {
             let entry = try await source.details(root)
             switch entry.kind {
             case .file:
-                append(.file(source: root, target: target, size: entry.size ?? 0, modified: entry.modified))
+                append(.file(source: root, target: target, size: max(0, entry.size ?? 0), modified: entry.modified))
             case .directory:
                 append(.directory(source: root, target: target))
                 try await walk(root, into: target)
@@ -470,7 +573,7 @@ private final class Run {
                     let childTarget = try targetDirectory.appending(entry.name)
                     switch entry.kind {
                     case .file:
-                        append(.file(source: child, target: childTarget, size: entry.size ?? 0, modified: entry.modified))
+                        append(.file(source: child, target: childTarget, size: max(0, entry.size ?? 0), modified: entry.modified))
                     case .directory:
                         append(.directory(source: child, target: childTarget))
                         subdirectories.append((child, childTarget))
@@ -490,8 +593,8 @@ private final class Run {
             sourceDirectories.append(source)
             meter.addPlanned(items: 1, bytes: 0)
         }
-        if case let .file(_, _, size, _) = step {
-            meter.addPlanned(items: 1, bytes: size * legsPerFile)
+        if case .file = step {
+            meter.addPlanned(items: 1, bytes: step.byteCount(legs: legsPerFile))
             // Planning progress: the counts grow, the bar stays
             // indeterminate until carrying begins.
             meter.snapshotWhilePlanning(name: step.source.name ?? "")
@@ -502,7 +605,7 @@ private final class Run {
 
     private func carry() async throws {
         let destination = request.destination.service
-        for step in steps {
+        for step in steps.dropFirst(nextStep) {
             try Task.checkCancellation()
             let name = step.source.name ?? ""
             meter.beginItem(name: name)
@@ -520,10 +623,10 @@ private final class Run {
                     let existing = try await destination.details(path)
                     guard existing.kind == .directory else { throw WriteFailure.alreadyExists(path) }
                 }
-            case let .file(source, target, size, _):
+            case let .file(source, target, size, modified):
                 let published: Int64
                 do {
-                    published = try await carryFile(source, to: target, size: size)
+                    published = try await carryFile(source, to: target, size: size, modified: modified)
                 } catch let WriteFailure.publicationUnknown(path) {
                     // The reply never came. The file may be at its name or
                     // not; the transfer stops here, says which name it cannot
@@ -541,6 +644,7 @@ private final class Run {
                     shortfall.retained.append(source)
                 }
             }
+            nextStep += 1
             meter.itemFinished(name: name)
         }
     }
@@ -549,51 +653,125 @@ private final class Run {
     /// it. Equal to `size` unless the source grew or shrank between the
     /// plan and the read; then it is the source's current length, and the
     /// copy is whole for that. Anything else is a mismatch.
-    private func carryFile(_ source: ServicePath, to target: ServicePath, size: Int64) async throws -> Int64 {
+    private func carryFile(_ source: ServicePath, to target: ServicePath, size: Int64, modified: Date?) async throws -> Int64 {
         let descriptor: Int32
         var stagingFile: URL?
         if let direct = request.source.service as? any DescriptorFileService {
             descriptor = try await direct.openForReading(source)
         } else {
-            let file = staging.appendingPathComponent(UUID().uuidString)
-            try checkStagingSpace(for: size)
-            descriptor = try Self.openStaging(file)
+            let file = staging.appendingPathComponent(checkpointing ? "current-file" : UUID().uuidString)
+            descriptor = try await stage(source, size: size, modified: modified, at: file)
             stagingFile = file
-            do {
-                try await request.source.service.copyContents(of: source, to: descriptor, progress: meter.legCounter())
-                guard lseek(descriptor, 0, SEEK_SET) == 0 else { throw StagingFailure(code: errno, path: file.path) }
-            } catch {
-                close(descriptor)
-                unlink(file.path)
-                throw error
-            }
         }
         defer {
             close(descriptor)
-            if let stagingFile {
+            if !checkpointing, let stagingFile {
                 unlink(stagingFile.path)
             }
         }
+        try Task.checkCancellation()
+        var metadata = stat()
+        guard fstat(descriptor, &metadata) == 0 else { throw StagingFailure(code: errno, path: source.description) }
+        let length = Int64(metadata.st_size)
         try await request.destination.service.writeFile(
             from: descriptor,
-            size: size,
+            size: length,
             to: target,
             policy: request.policy,
             progress: meter.legCounter(),
         )
-        // Length is the evidence a move deletes the source on. The write
-        // pumps to end of file, so a source that changed size before it was
-        // read publishes at its new length — complete, and confirmed by
-        // asking the source again. A length neither the plan nor the source
-        // explains is a server that wrote something else: not trusted, and
-        // the source is kept.
-        let published = try await request.destination.service.details(target)
-        guard let found = published.size, found != size else { return size }
-        let current = try? await request.source.service.details(source)
-        guard current?.kind == .file, current?.size == found else {
-            throw TransferRefusal.sizeMismatch(target, expected: size, found: found)
+        // Verify the published length against the descriptor that was read,
+        // even when the file grew after planning. A move deletes the source
+        // only if it still matches the plan and that published length.
+        // Publication succeeded. A pause must not cancel its verification
+        // and then try to publish the same file a second time.
+        let published: FileEntry
+        if checkpointing {
+            let destination = request.destination.service
+            published = try await Task.detached { try await destination.details(target) }.value
+            if let stagingFile { unlink(stagingFile.path) }
+            staged = nil
+        } else {
+            published = try await request.destination.service.details(target)
         }
-        return found
+        if let found = published.size, found != length {
+            throw TransferRefusal.sizeMismatch(target, expected: length, found: found)
+        }
+        return length
+    }
+
+    private func stage(_ source: ServicePath, size: Int64, modified: Date?, at file: URL) async throws -> Int32 {
+        let service = request.source.service
+        let resumable = service as? any ResumableFileRead
+        var saved = staged
+        if let previous = saved, modified != nil {
+            let current = try await service.details(source)
+            if previous.step != nextStep || current.kind != .file || current.size != size || current.modified != modified {
+                throw TransferRefusal.sourceChanged(source)
+            }
+        } else if saved != nil {
+            // Without a timestamp this backend cannot identify the bytes
+            // written before it released the source.
+            unlink(file.path)
+            staged = nil
+            saved = nil
+        }
+        try checkStagingSpace(for: max(0, size - (saved?.length ?? 0)))
+        let descriptor: Int32
+        if let saved {
+            descriptor = Darwin.open(file.path, O_RDWR | O_NOFOLLOW | O_CLOEXEC)
+            guard descriptor >= 0 else { throw StagingFailure(code: errno, path: file.path) }
+            guard lseek(descriptor, saved.length, SEEK_SET) == saved.length else {
+                let code = errno
+                close(descriptor)
+                throw StagingFailure(code: code, path: file.path)
+            }
+            meter.addBytes(saved.length)
+        } else {
+            descriptor = try Self.openStaging(file)
+            saved = .init(step: nextStep, length: 0, complete: false)
+        }
+        do {
+            if saved?.complete != true {
+                let counter = meter.legCounter()
+                let offset = saved?.length ?? 0
+                if offset > 0, let resumable {
+                    do {
+                        try await resumable.copyContents(of: source, from: offset, to: descriptor, progress: counter)
+                    } catch ResumableReadFailure.restartFromBeginning {
+                        guard ftruncate(descriptor, 0) == 0, lseek(descriptor, 0, SEEK_SET) == 0 else {
+                            throw StagingFailure(code: errno, path: file.path)
+                        }
+                        meter.addBytes(-offset)
+                        try await service.copyContents(of: source, to: descriptor, progress: meter.legCounter())
+                    }
+                } else {
+                    try await service.copyContents(of: source, to: descriptor, progress: counter)
+                }
+            }
+            let length = lseek(descriptor, 0, SEEK_END)
+            guard length >= 0, lseek(descriptor, 0, SEEK_SET) == 0 else {
+                throw StagingFailure(code: errno, path: file.path)
+            }
+            if let saved, saved.length > 0, !saved.complete {
+                let current = try await service.details(source)
+                guard current.kind == .file, current.size == size, current.modified == modified else {
+                    throw TransferRefusal.sourceChanged(source)
+                }
+            }
+            if checkpointing { staged = .init(step: nextStep, length: length, complete: true) }
+            return descriptor
+        } catch {
+            let length = lseek(descriptor, 0, SEEK_CUR)
+            close(descriptor)
+            if checkpointing, error is CancellationError, resumable != nil, modified != nil, length > 0, length < size {
+                staged = .init(step: nextStep, length: length, complete: false)
+            } else {
+                unlink(file.path)
+                staged = nil
+            }
+            throw error
+        }
     }
 
     private func checkStagingSpace(for size: Int64) throws {
@@ -630,9 +808,12 @@ private final class Run {
             shortfall.retained.append(contentsOf: copied.map(\.source))
             return
         }
-        for step in copied {
+        for step in copied.dropFirst(nextFileRemoval) {
             try Task.checkCancellation()
+            var settled = true
+            defer { if settled { nextFileRemoval += 1 } }
             guard case let .file(source, _, size, modified) = step else { continue }
+            meter.beginItem(name: source.name ?? "")
             do {
                 let current = try await request.source.service.details(source)
                 // Changed since it was read: another writer touched it, so
@@ -645,6 +826,9 @@ private final class Run {
                 if let parent = source.parent {
                     touchedSourceDirectories.insert(parent)
                 }
+            } catch is CancellationError {
+                settled = false
+                throw CancellationError()
             } catch {
                 shortfall.retained.append(source)
             }
@@ -653,14 +837,16 @@ private final class Run {
         // tried. A directory that still has entries — a retained file, or
         // something added after the copy — refuses and is kept, and so is
         // every directory above it, because they are not empty either.
-        var blocked: Set<ServicePath> = []
-        for directory in sourceDirectories.reversed() {
+        for directory in sourceDirectories.reversed().dropFirst(nextDirectoryRemoval) {
             try Task.checkCancellation()
+            var settled = true
+            defer { if settled { nextDirectoryRemoval += 1 } }
+            meter.beginItem(name: directory.name ?? "")
             let parent = directory.parent
-            guard !blocked.contains(directory) else {
+            guard !blockedDirectories.contains(directory) else {
                 shortfall.retained.append(directory)
                 if let parent {
-                    blocked.insert(parent)
+                    blockedDirectories.insert(parent)
                 }
                 continue
             }
@@ -669,10 +855,13 @@ private final class Run {
                 if let parent {
                     touchedSourceDirectories.insert(parent)
                 }
+            } catch is CancellationError {
+                settled = false
+                throw CancellationError()
             } catch {
                 shortfall.retained.append(directory)
                 if let parent {
-                    blocked.insert(parent)
+                    blockedDirectories.insert(parent)
                 }
             }
         }

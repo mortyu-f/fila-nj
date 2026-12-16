@@ -165,7 +165,7 @@ enum FileDelivery {
 
     /// `batch`: part of the request may already have arrived, and the user
     /// should look before trying again.
-    private static func report(_ failure: Error, mode: TransferMode, batch: Bool) {
+    static func report(_ failure: Error, mode: TransferMode, batch: Bool) {
         var message = FailureMessage.text(for: failure)
         if let path = (failure as? FilaFailure)?.path {
             message += "\n\n" + path
@@ -181,7 +181,7 @@ enum FileDelivery {
 
     /// No when nothing can be asked — the screen is gone or busy — and when
     /// the card is torn down with its screen before either action ran.
-    private static func confirmReplacement(_ message: String.LocalizationValue, from presenter: UIViewController?) async -> Bool {
+    static func confirmReplacement(_ message: String.LocalizationValue, from presenter: UIViewController?) async -> Bool {
         guard let presenter, presenter.viewIfLoaded?.window != nil else { return false }
         var ancestor: UIViewController? = presenter
         while let controller = ancestor {

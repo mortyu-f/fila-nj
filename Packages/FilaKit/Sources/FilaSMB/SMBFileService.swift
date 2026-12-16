@@ -13,7 +13,7 @@ import SMBClient
 /// response at a time and a file is read in bounded chunks straight into
 /// the caller's descriptor, so no operation holds more than one response
 /// in memory whatever the size on the other end.
-public final class SMBFileService: FileService, @unchecked Sendable {
+public final class SMBFileService: ResumableFileRead, @unchecked Sendable {
     /// The most read in one request. Servers offer up to 8 MiB; one
     /// megabyte keeps a transfer's memory flat and its cancellation prompt.
     public static let readChunk: UInt32 = 1 << 20
@@ -124,6 +124,16 @@ public final class SMBFileService: FileService, @unchecked Sendable {
         to descriptor: Int32,
         progress: @escaping @Sendable (TransferProgress) -> Void,
     ) async throws {
+        try await copyContents(of: path, from: 0, to: descriptor, progress: progress)
+    }
+
+    public func copyContents(
+        of path: ServicePath,
+        from startOffset: Int64,
+        to descriptor: Int32,
+        progress: @escaping @Sendable (TransferProgress) -> Void,
+    ) async throws {
+        guard startOffset >= 0 else { throw POSIXError(.EINVAL) }
         let wire = try Self.wirePath(path)
         let handle = try await connection.perform("open", path: path.description) { client in
             let response = try await client.session.create(
@@ -136,10 +146,11 @@ public final class SMBFileService: FileService, @unchecked Sendable {
             )
             return SMBConnection.Handle(client: client, fileId: response.fileId, size: response.endOfFile)
         }
-        let expected = Int64(clamping: handle.size)
-        var offset: UInt64 = 0
+        let expected = max(0, Int64(clamping: handle.size) - startOffset)
+        var offset = UInt64(startOffset)
         progress(TransferProgress(completed: 0, expected: expected))
         do {
+            guard offset <= handle.size else { throw POSIXError(.EIO) }
             while offset < handle.size {
                 try Task.checkCancellation()
                 let chunkLength = min(Self.readChunk, UInt32(clamping: handle.size - offset))
@@ -153,7 +164,7 @@ public final class SMBFileService: FileService, @unchecked Sendable {
                 }
                 try Self.write(chunk.data, to: descriptor)
                 offset += UInt64(chunk.data.count)
-                progress(TransferProgress(completed: Int64(clamping: offset), expected: expected))
+                progress(TransferProgress(completed: Int64(clamping: offset) - startOffset, expected: expected))
                 if chunk.endOfFile {
                     break
                 }

@@ -351,7 +351,7 @@ final class FileBrowserViewController: BackendListViewController<FileNode>, TabC
     /// The ellipsis, and the clipboard beside it while something is held —
     /// never in the trash, where nothing is pasted, nor during selection.
     private var barItems: [UIBarButtonItem] {
-        let showsClipboard = !isEditing && !isTrash && !FileClipboard.shared.isEmpty
+        let showsClipboard = !isEditing && !isTrash && (!FileClipboard.shared.isEmpty || ClipboardPaste.shared.hasJobs)
         return [moreItem()] + (showsClipboard ? [clipboardItem] : [])
     }
 

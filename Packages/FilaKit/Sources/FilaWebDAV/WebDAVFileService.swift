@@ -14,7 +14,7 @@ import Foundation
 /// paging, so the listing arrives in one reply, held to
 /// `WebDAVTransport.collectLimit`. WebDAV has no links either: every entry
 /// is a file or a folder.
-public final class WebDAVFileService: FileService, @unchecked Sendable {
+public final class WebDAVFileService: ResumableFileRead, @unchecked Sendable {
     let transport: WebDAVTransport
     /// What the root's own entry is called: the profile's display name.
     let rootName: String
@@ -88,16 +88,35 @@ public final class WebDAVFileService: FileService, @unchecked Sendable {
         to descriptor: Int32,
         progress: @escaping @Sendable (TransferProgress) -> Void,
     ) async throws {
+        try await copyContents(of: path, from: 0, to: descriptor, progress: progress)
+    }
+
+    public func copyContents(
+        of path: ServicePath,
+        from offset: Int64,
+        to descriptor: Int32,
+        progress: @escaping @Sendable (TransferProgress) -> Void,
+    ) async throws {
         var request = URLRequest(url: transport.url(for: path.components, collection: false))
         request.httpMethod = "GET"
         // The bytes as stored: a compressed transfer would make the count
         // disagree with the size and the progress with the file.
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        if offset > 0 { request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
         progress(TransferProgress(completed: 0, expected: nil))
-        let reply = try await send(request, path: path, sink: .descriptor(descriptor) { written, expected in
+        let report: @Sendable (Int64, Int64?) -> Void = { written, expected in
             progress(TransferProgress(completed: written, expected: expected))
-        })
-        guard reply.status == 200 else {
+        }
+        let sink: WebDAVTransport.Sink = offset > 0
+            ? .rangeDescriptor(descriptor, start: offset, progress: report)
+            : .descriptor(descriptor, progress: report)
+        let reply: WebDAVTransport.Reply
+        do {
+            reply = try await send(request, path: path, sink: sink)
+        } catch WebDAVError.rangeIgnored {
+            throw ResumableReadFailure.restartFromBeginning
+        }
+        guard reply.status == (offset > 0 ? 206 : 200) else {
             throw Self.refusal(reply, path: path)
         }
     }

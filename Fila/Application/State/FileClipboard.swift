@@ -30,21 +30,8 @@ final class FileClipboard {
     /// stopped resolving.
     private(set) var takenAt: Date?
 
-    struct Paste {
-        let id = UUID()
-        fileprivate let revision: UUID
-        let items: [FileLocation]
-    }
-
-    private var revision = UUID()
-    private var activePaste: Paste?
-
     var isEmpty: Bool {
         items.isEmpty
-    }
-
-    var isPasting: Bool {
-        activePaste != nil
     }
 
     /// The absolute paths of the local entries, for the screens that still
@@ -78,7 +65,6 @@ final class FileClipboard {
         // a promise that can break between the two, and the log is where the
         // gap becomes visible.
         FilaLog.info("clipboard \(cut ? "cut" : "copied") \(items.count) item(s) on \(Set(items.map(\.backend.rawValue)).sorted().joined(separator: ", "))")
-        revision = UUID()
         self.items = items
         isCut = cut
         takenAt = Date()
@@ -98,33 +84,10 @@ final class FileClipboard {
     }
 
     func clear() {
-        revision = UUID()
         items = []
         isCut = false
         takenAt = nil
         NotificationCenter.default.post(name: .filaClipboardChanged, object: self)
     }
 
-    /// Reserve the current selection before starting any asynchronous work.
-    /// A later Copy can replace the clipboard without an old completion clearing it.
-    func beginPaste() -> Paste? {
-        guard !isEmpty, !isPasting else { return nil }
-        let paste = Paste(revision: revision, items: items)
-        activePaste = paste
-        NotificationCenter.default.post(name: .filaClipboardChanged, object: self)
-        return paste
-    }
-
-    /// Copy remains reusable, whatever the items were taken as. Only a move
-    /// that succeeded consumes its selection; a failed or partial batch does
-    /// not say which individual roots moved.
-    func finishPaste(_ paste: Paste, moved: Bool) {
-        guard let active = activePaste, active.id == paste.id else { return }
-        activePaste = nil
-        if revision == paste.revision, moved {
-            clear()
-            return
-        }
-        NotificationCenter.default.post(name: .filaClipboardChanged, object: self)
-    }
 }

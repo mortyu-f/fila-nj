@@ -170,19 +170,18 @@
                 let move = UIAction(title: String(localized: "Move Here", bundle: .module), image: UIImage(systemName: "scissors"), attributes: busy) { _ in
                     paste(.move)
                 }
-                done([
+                let pending: [UIMenuElement] = clipboard.count == 0 ? [] : [
                     UIMenu(
                         title: String(localized: "\(clipboard.count) items", bundle: .module),
                         options: .displayInline,
                         children: clipboard.isCut ? [move, copy] : [copy, move],
                     ),
+                ]
+                done(pending + [
                     UIMenu(options: .displayInline, children: [
                         UIAction(title: String(localized: "Show Clipboard", bundle: .module), image: UIImage(systemName: "list.bullet")) { [weak self] _ in
                             guard let self else { return }
                             shell.presentClipboard(from: self)
-                        },
-                        UIAction(title: String(localized: "Clear Clipboard", bundle: .module), image: UIImage(systemName: "xmark.circle"), attributes: .destructive) { _ in
-                            shell.clearClipboard()
                         },
                     ]),
                 ])
@@ -202,7 +201,7 @@
 
         /// Dismiss the pending clipboard contents from a folder's More menu.
         public final var cancelPasteAction: UIAction? {
-            guard let shell = BackendScreens.shell, let clipboard = shell.clipboard else { return nil }
+            guard let shell = BackendScreens.shell, let clipboard = shell.clipboard, clipboard.count > 0 else { return nil }
             var attributes: UIMenuElement.Attributes = .destructive
             if clipboard.isPasting { attributes.insert(.disabled) }
             return UIAction(
@@ -210,7 +209,7 @@
                 image: UIImage(systemName: "xmark.circle"),
                 attributes: attributes,
             ) { _ in
-                guard shell.clipboard?.isPasting == false else { return }
+                guard let current = shell.clipboard, current.count > 0, !current.isPasting else { return }
                 shell.clearClipboard()
             }
         }

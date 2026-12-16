@@ -75,6 +75,7 @@ final class WebDAVTransport: NSObject, @unchecked Sendable {
         /// count and the reply's `Content-Length`, when it gave one,
         /// reported to `progress`; a refusal's body is collected.
         case descriptor(Int32, progress: @Sendable (_ written: Int64, _ expected: Int64?) -> Void)
+        case rangeDescriptor(Int32, start: Int64, progress: @Sendable (_ written: Int64, _ expected: Int64?) -> Void)
     }
 
     /// The body an upload reads, from the start, every time the session
@@ -253,8 +254,8 @@ extension WebDAVTransport: URLSessionDataDelegate {
         didReceive response: URLResponse,
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void,
     ) {
-        exchange(for: dataTask)?.expect(response.expectedContentLength)
-        completionHandler(.allow)
+        let accepted = exchange(for: dataTask)?.expect(response) ?? false
+        completionHandler(accepted ? .allow : .cancel)
     }
 
     func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -327,10 +328,35 @@ private final class Exchange: @unchecked Sendable {
         return next.start()
     }
 
-    func expect(_ length: Int64) {
+    func expect(_ response: URLResponse) -> Bool {
         lock.lock()
+        defer { lock.unlock() }
+        let length = response.expectedContentLength
         expectedLength = length >= 0 ? length : nil
-        lock.unlock()
+        guard case let .rangeDescriptor(_, start, _) = sink, let http = response as? HTTPURLResponse,
+              (200 ..< 300).contains(http.statusCode) else { return true }
+        if http.statusCode == 200 {
+            failure = .rangeIgnored
+            return false
+        }
+        guard http.statusCode == 206,
+              let range = http.value(forHTTPHeaderField: "Content-Range"), range.hasPrefix("bytes "),
+              let length = Self.remainingBytes(range, startingAt: start),
+              expectedLength == nil || expectedLength == length,
+              http.value(forHTTPHeaderField: "Content-Encoding").map({ $0.lowercased() == "identity" }) ?? true
+        else {
+            failure = .invalidResponse
+            return false
+        }
+        expectedLength = length
+        return true
+    }
+
+    private static func remainingBytes(_ header: String, startingAt start: Int64) -> Int64? {
+        let range = header.dropFirst("bytes ".count).split(whereSeparator: { $0 == "-" || $0 == "/" })
+        guard range.count == 3, Int64(range[0]) == start, let last = Int64(range[1]),
+              let total = Int64(range[2]), total > start, last == total - 1 else { return nil }
+        return total - start
     }
 
     /// False when the task must stop.
@@ -338,7 +364,17 @@ private final class Exchange: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard failure == nil else { return false }
-        if case let .descriptor(descriptor, progress) = sink, (200 ..< 300).contains(status) {
+        let output: (Int32, @Sendable (Int64, Int64?) -> Void)?
+        switch sink {
+        case .collect: output = nil
+        case let .descriptor(descriptor, progress), let .rangeDescriptor(descriptor, _, progress):
+            output = (descriptor, progress)
+        }
+        if let (descriptor, progress) = output, (200 ..< 300).contains(status) {
+            if case .rangeDescriptor = sink, let expectedLength, Int64(data.count) > expectedLength - written {
+                failure = .invalidResponse
+                return false
+            }
             do {
                 try Self.write(data, to: descriptor)
             } catch let error as WebDAVError {
@@ -379,6 +415,8 @@ private final class Exchange: @unchecked Sendable {
             result = .failure(failure)
         } else if let error {
             result = .failure(error)
+        } else if case .rangeDescriptor = sink, response?.statusCode == 206, expectedLength != written {
+            result = .failure(WebDAVError.invalidResponse)
         } else if let response {
             var headers: [String: String] = [:]
             for (key, value) in response.allHeaderFields {

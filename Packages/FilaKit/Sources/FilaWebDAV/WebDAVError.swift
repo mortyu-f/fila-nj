@@ -40,6 +40,7 @@ public enum WebDAVError: Error, Sendable, Equatable {
     /// The server answered with something that cannot be read: a listing
     /// that is not XML, a reply larger than any listing should be.
     case invalidResponse
+    case rangeIgnored
     /// The server answered with an HTTP status this module has no better
     /// name for.
     case server(status: Int, path: String?)
@@ -125,7 +126,7 @@ extension WebDAVError: LocalizedError {
             return String(localized: "The server is out of space. Free some space on the server and try again.", bundle: bundle)
         case .notWebDAV:
             return String(localized: "This address does not answer as a WebDAV server. Check the full address, including its path, such as /dav for Alist.", bundle: bundle)
-        case .invalidResponse:
+        case .invalidResponse, .rangeIgnored:
             return String(localized: "The server sent a reply Fila cannot read. Try again.", bundle: bundle)
         case .server:
             return String(localized: "The server refused this request. Try again.", bundle: bundle)

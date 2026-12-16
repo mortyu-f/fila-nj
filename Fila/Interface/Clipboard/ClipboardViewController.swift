@@ -1,4 +1,5 @@
 import AlertController
+import Combine
 import FilaBackendKit
 import FilaBackendUI
 import FilaClient
@@ -42,6 +43,7 @@ final class ClipboardViewController: TabContentViewController {
     }
 
     private enum Section: Hashable {
+        case transfers
         case items
         /// Only ever holds *Remove Missing Items*, and only exists while
         /// there is something missing to remove.
@@ -62,6 +64,7 @@ final class ClipboardViewController: TabContentViewController {
     }
 
     private enum Item: Hashable {
+        case transfer(UUID)
         case entry(Entry)
         case removeMissing
     }
@@ -74,6 +77,7 @@ final class ClipboardViewController: TabContentViewController {
     private var items: [FileLocation] = []
     private var statuses: [FileLocation: Status] = [:]
     private var survey: Task<Void, Never>?
+    private var transferUpdates: AnyCancellable?
 
     /// Derived rather than stored: `items` is the clipboard's own order and
     /// duplicating it as a second array is a second thing to keep true.
@@ -118,6 +122,7 @@ final class ClipboardViewController: TabContentViewController {
         }
 
         installModalDoneButton()
+        NotificationCenter.default.addObserver(self, selector: #selector(clipboardChanged), name: .filaClipboardChanged, object: nil)
     }
 
     /// Re-checked every time the screen appears rather than once. The clipboard
@@ -126,11 +131,15 @@ final class ClipboardViewController: TabContentViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         reload()
+        transferUpdates = ClipboardPaste.shared.updates
+            .throttle(for: .milliseconds(100), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] _ in self?.updateVisibleTransfers() }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         survey?.cancel()
+        transferUpdates = nil
     }
 
     // MARK: - List
@@ -140,6 +149,12 @@ final class ClipboardViewController: TabContentViewController {
         dataSource = TitledTableDataSource(tableView: table) { [weak self] table, indexPath, item in
             let cell = table.dequeueReusableCell(withIdentifier: "Row", for: indexPath)
             cell.accessoryType = .none
+            cell.accessoryView = nil
+
+            if case let .transfer(id) = item {
+                self?.configureTransfer(cell, id: id, controls: true)
+                return cell
+            }
 
             guard case let .entry(entry) = item else {
                 var content = UIListContentConfiguration.cell()
@@ -172,6 +187,7 @@ final class ClipboardViewController: TabContentViewController {
             return cell
         }
         dataSource.header = { [weak self] section in
+            if section == .transfers { return String(localized: "Transfers") }
             guard let self, section == .items, !self.items.isEmpty else { return nil }
             return summary
         }
@@ -181,8 +197,16 @@ final class ClipboardViewController: TabContentViewController {
     /// Refresh section summaries together with the newly received rows.
     private func applySnapshot() {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        snapshot.appendSections([.items])
-        snapshot.appendItems(entries.map(Item.entry), toSection: .items)
+        let transfers = ClipboardPaste.shared.rows
+        navigationItem.rightBarButtonItem?.isEnabled = !items.isEmpty || !transfers.isEmpty
+        if !transfers.isEmpty {
+            snapshot.appendSections([.transfers])
+            snapshot.appendItems(transfers.map { .transfer($0.id) }, toSection: .transfers)
+        }
+        if !items.isEmpty {
+            snapshot.appendSections([.items])
+            snapshot.appendItems(entries.map(Item.entry), toSection: .items)
+        }
         if !missingItems.isEmpty {
             snapshot.appendSections([.missing])
             snapshot.appendItems([.removeMissing], toSection: .missing)
@@ -190,7 +214,7 @@ final class ClipboardViewController: TabContentViewController {
         let existing = Set(dataSource.snapshot().sectionIdentifiers)
         snapshot.reloadSections(snapshot.sectionIdentifiers.filter(existing.contains))
         dataSource.apply(snapshot, animatingDifferences: true)
-        table.backgroundView = items.isEmpty ? StatusView(content: .message(
+        table.backgroundView = items.isEmpty && transfers.isEmpty ? StatusView(content: .message(
             symbol: "doc.on.clipboard",
             title: String(localized: "Clipboard Is Empty"),
             detail: String(localized: "Items you copy or move wait here until you paste them."),
@@ -202,11 +226,68 @@ final class ClipboardViewController: TabContentViewController {
     private func reload() {
         items = clipboard.items
         statuses = statuses.filter { items.contains($0.key) }
-        navigationItem.rightBarButtonItem?.isEnabled = !items.isEmpty
-        if dataSource.snapshot().sectionIdentifiers.isEmpty {
-            applySnapshot()
-        }
+        applySnapshot()
         startSurvey()
+    }
+
+    @objc private func clipboardChanged() {
+        if clipboard.items == items {
+            applySnapshot()
+        } else {
+            reload()
+        }
+    }
+
+    private func updateVisibleTransfers() {
+        for index in table.indexPathsForVisibleRows ?? [] {
+            guard case let .transfer(id)? = dataSource.itemIdentifier(for: index),
+                  let cell = table.cellForRow(at: index) else { continue }
+            configureTransfer(cell, id: id, controls: false)
+        }
+    }
+
+    private func configureTransfer(_ cell: UITableViewCell, id: UUID, controls: Bool) {
+        guard let row = ClipboardPaste.shared.rows.first(where: { $0.id == id }) else { return }
+        var content = UIListContentConfiguration.subtitleCell()
+        content.text = row.name
+        content.textProperties.lineBreakMode = .byTruncatingMiddle
+        let status = switch row.phase {
+        case .paused: String(localized: "Transfer Paused")
+        case .running: String(localized: "Transferring…")
+        case .pausing: String(localized: "Pausing…")
+        }
+        if let fraction = row.progress?.fraction {
+            content.secondaryText = status + " · " + fraction.formatted(.percent.precision(.fractionLength(0)))
+        } else {
+            content.secondaryText = status
+        }
+        cell.contentConfiguration = content
+        cell.selectionStyle = .none
+        guard controls else { return }
+        let paused = row.phase == .paused
+        let toggle = UIButton(type: .system)
+        toggle.setImage(UIImage(systemName: paused ? "play.fill" : "pause.fill"), for: .normal)
+        toggle.accessibilityLabel = paused ? String(localized: "Continue") : String(localized: "Pause")
+        toggle.isEnabled = row.phase != .pausing
+        toggle.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if paused {
+                ClipboardPaste.shared.resume(id, from: self)
+            } else {
+                ClipboardPaste.shared.pause(id)
+            }
+        }, for: .touchUpInside)
+        let stop = UIButton(type: .system)
+        stop.tintColor = .systemRed
+        stop.setImage(UIImage(systemName: "stop.fill"), for: .normal)
+        stop.accessibilityLabel = String(localized: "Stop")
+        stop.addAction(UIAction { _ in ClipboardPaste.shared.stop(id) }, for: .touchUpInside)
+        let buttons = UIStackView(arrangedSubviews: [toggle, stop])
+        for button in [toggle, stop] {
+            button.snp.makeConstraints { $0.size.equalTo(FilaUI.minimumTapTarget) }
+        }
+        buttons.frame.size = CGSize(width: 2 * FilaUI.minimumTapTarget, height: FilaUI.minimumTapTarget)
+        cell.accessoryView = buttons
     }
 
     /// Asks each backend about every held location, one at a time.
@@ -292,14 +373,14 @@ final class ClipboardViewController: TabContentViewController {
     private func confirmClear() {
         let alert = AlertViewController(
             title: String.LocalizationValue("Clear Clipboard?"),
-            message: String.LocalizationValue("Your files stay where they are. You will have nothing left to paste."),
+            message: String.LocalizationValue("This stops all clipboard transfers and clears the items waiting to be pasted. Files already transferred stay in place."),
         ) { [weak self] context in
             context.addAction(title: String.LocalizationValue("Cancel")) {
                 context.dispose()
             }
             context.addAction(title: String.LocalizationValue("Clear"), attribute: .accent) {
                 context.dispose {
-                    self?.clipboard.clear()
+                    ClipboardPaste.shared.clear()
                     self?.reload()
                 }
             }
@@ -394,6 +475,7 @@ extension ClipboardViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         switch dataSource.itemIdentifier(for: indexPath) {
+        case .transfer: break
         case let .entry(entry): reveal(entry.location)
         case .removeMissing: removeMissing()
         case nil: break

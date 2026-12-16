@@ -445,10 +445,11 @@ public final class FileJob: @unchecked Sendable {
         guard failure == EXDEV else { throw FilaFailure(errno: failure, path: target) }
         // Across volumes publish the complete copy before removing the source.
         try copy(source, to: target, overwrite: overwrite, tally: tally)
-        if isCancelled {
+        let cancellable = request.finishesPublishedMove != true
+        if cancellable, isCancelled {
             throw FilaFailure(code: .cancelled, path: source)
         }
-        try removeTree(source, tally: tally)
+        try removeTree(source, tally: tally, cancellable: cancellable)
     }
 
     private func delete(_ source: String, tally: JobTally) throws {
@@ -504,7 +505,9 @@ public final class FileJob: @unchecked Sendable {
         }
     }
 
-    private func removeTree(_ source: String, tally: JobTally) throws {
+    private func removeTree(_ source: String, tally: JobTally, cancellable: Bool = true) throws {
+        tally.allowsRemovalCancellation = cancellable
+        defer { tally.allowsRemovalCancellation = true }
         let state = removefile_state_alloc()
         defer { removefile_state_free(state) }
         removefile_state_set(
@@ -526,7 +529,7 @@ public final class FileJob: @unchecked Sendable {
         // REMOVEFILE_RECURSIVE alone: removefile never follows a symlink, so a
         // link is unlinked and whatever it pointed at is left alone.
         try filaCheck(source) { removefile(source, state, removefile_flags_t(REMOVEFILE_RECURSIVE)) }
-        if isCancelled {
+        if cancellable, isCancelled {
             throw FilaFailure(code: .cancelled, path: source)
         }
     }

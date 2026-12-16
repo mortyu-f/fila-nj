@@ -193,8 +193,8 @@ final class AppBackendShell: BackendShell {
 
     var clipboard: BackendClipboardSummary? {
         let clipboard = FileClipboard.shared
-        guard !clipboard.isEmpty else { return nil }
-        return BackendClipboardSummary(count: clipboard.items.count, isCut: clipboard.isCut, isPasting: clipboard.isPasting)
+        guard !clipboard.isEmpty || ClipboardPaste.shared.hasJobs else { return nil }
+        return BackendClipboardSummary(count: clipboard.items.count, isCut: clipboard.isCut, isPasting: false)
     }
 
     func takeToClipboard(_ items: [FileLocation], cut: Bool) {
