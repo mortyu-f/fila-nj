@@ -5,7 +5,7 @@
 
 # Fila Modification
 
-An independent fork of Fila for iPhone and iPad, focused on file management across local folders and servers when sideloaded. Thanks to OwnGoal Studio and the Fila contributors. [Original Fila project](https://github.com/owngoal-dev/Fila)
+Fila Modification is an independent fork that makes file management on a non-jailbroken iPhone or iPad feel more like using the built-in Files app. It brings Fila Documents, folders authorized through iOS, network shares, and favorites into one place. Thanks to OwnGoal Studio and the Fila contributors. [Original Fila project](https://github.com/owngoal-dev/Fila)
 
 Browse, organize, and edit files on your iPhone or iPad. Install Fila on a supported system environment to access system files with root privileges.
 

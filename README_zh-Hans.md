@@ -5,7 +5,7 @@
 
 # Fila Modification
 
-这是面向 iPhone 和 iPad 的 Fila 非官方二次开发版本，重点是侧载环境下的本地和远程文件管理。感谢 OwnGoal Studio 和 Fila 的所有贡献者。[原项目 OwnGoal Studio / Fila](https://github.com/owngoal-dev/Fila)
+Fila Modification 是 Fila 的非官方二次开发版本，目标是在未越狱的 iPhone 和 iPad 上提供一个更贴近 iOS「文件」使用习惯的文件管理应用。用户可以在同一个界面管理 Fila 文稿、iOS 授权的目录、网络共享和个人收藏。感谢 OwnGoal Studio 和 Fila 的所有贡献者。[原项目 OwnGoal Studio / Fila](https://github.com/owngoal-dev/Fila)
 
 在 iPhone 或 iPad 上浏览、整理和编辑文件。在受支持的系统环境中安装 Fila，即可使用 root 权限访问系统文件。
 
